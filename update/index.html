@@ -228,10 +228,11 @@ td:has(> label.pk){display:flex;align-items:center}
 <main>
 <!-- 1 DEKLARATA -->
 <section id="tReg">
-  <div class="card"><div class="row"><h2 style="margin:0">Deklaratat e regjistruara</h2><span style="flex:1"></span>
+  <div class="card noprint"><div class="row"><h2 style="margin:0">Deklaratat e regjistruara</h2><span style="flex:1"></span>
     <input id="regQ" placeholder="Kërko nr. ose datë…" style="width:240px"><button class="btn" id="bNew2">+ Deklaratë e re</button></div>
     <p class="mut" style="margin:6px 0 0">Çdo deklaratë ruhet vetë sa herë ndryshon diçka.</p><div id="dataInfo"></div></div>
-  <div class="card" style="padding:8px 12px"><div id="regView"></div></div>
+  <div class="card noprint" style="padding:8px 12px"><div id="regView"></div></div>
+  <div id="regDoc"></div>
 </section>
 <section id="tDekl" class="hidden">
   <div class="card noprint">
@@ -702,7 +703,7 @@ if (typeof module !== 'undefined') module.exports = { parseOcrInvoices, splitPro
 //# sourceMappingURL=tesseract.min.js.map</script>
 <script>
 "use strict";
-const APP_VERSION='1.1.2';
+const APP_VERSION='1.1.3';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(v,d=2)=>v==null||v===''||isNaN(v)?'':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -738,17 +739,28 @@ async function renderReg(){
   if(!rows.length){el.innerHTML='<p class="mut">Nuk ka ende deklarata të regjistruara. Kliko "+ Deklaratë e re" dhe ngarko PDF-në e deklaratës.</p>';return;}
   el.innerHTML=`<table class="a4t reg"><colgroup><col style="width:4%"><col style="width:11%"><col style="width:11%"><col style="width:16%"><col style="width:6%"><col style="width:10%"><col style="width:10%"><col style="width:32%"></colgroup>
    <thead><tr class="hl"><th>#</th><th>DATA E DEKLARATËS</th><th>NR. DEKLARATE</th><th>NR. I PLOTË</th><th class="n">FATURA</th><th class="n">TOTALI EURO</th><th>NDRYSHUAR</th><th></th></tr></thead><tbody>
-   ${rows.map((r,i)=>`<tr class="${r.key===S.key?'cur':''}"><td>${i+1}</td><td><b>${esc(r.data||'—')}</b></td><td><b>${r.nr?'R '+esc(r.nr):'<span class="mut">pa deklaratë</span>'}</b></td><td>${esc(r.id)}</td><td class="n">${r.fat}</td><td class="n">${fmt(r.tot)}</td>
+   ${rows.map((r,i)=>`<tr class="${r.key===REGV?'cur':''}"><td>${i+1}</td><td><b>${esc(r.data||'—')}</b></td><td><b>${r.nr?'R '+esc(r.nr):'<span class="mut">pa deklaratë</span>'}</b></td><td>${esc(r.id)}</td><td class="n">${r.fat}</td><td class="n">${fmt(r.tot)}</td>
    <td class="mut">${r.mt?(d=>[d.getDate(),d.getMonth()+1].map(x=>String(x).padStart(2,'0')).join('/')+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))(new Date(r.mt)):''}</td>
    <td class="acts"><button class="btn sm" data-act="rap" data-k="${esc(r.key)}" title="Shiko raportin A4 (për PDF/printim)">Shiko (PDF)</button><button class="btn sm sec" data-act="orig" data-k="${esc(r.key)}" ${r.hasPdf&&ORIG_OK?'':'disabled'} title="${r.hasPdf?'Shiko PDF-në origjinale të deklaratës':ORIG_OK?'PDF-ja origjinale nuk është ruajtur (ngarkoje sërish te rubrika 1)':'Kërkon versionin e ri të app-it'}">Origjinali</button><button class="btn sm sec" data-act="print" data-k="${esc(r.key)}" title="Printo raportin A4">Printo</button><button class="btn sm sec" data-act="edit" data-k="${esc(r.key)}" title="Hap faturat për t'i modifikuar">Modifiko</button><button class="btn del" data-rdel="${esc(r.key)}" title="Fshi">✕</button></td></tr>`).join('')}</tbody></table>`;
   el.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',async()=>{const k=b.dataset.k,a=b.dataset.act;
     if(a==='orig'){showOrig(k);return;}
-    await openKey(k,a==='edit'?'tFat':'tAH');
-    if(a==='print')setTimeout(()=>printAs('portrait'),400);}));
+    if(a==='edit'){await openKey(k,'tFat');return;}
+    await viewReg(k,a==='print');}));
   el.querySelectorAll('[data-rdel]').forEach(b=>b.addEventListener('click',async()=>{const r=rows.find(x=>x.key===b.dataset.rdel);
-    if(!confirm('Fshi deklaratën '+(r.nr?'R '+r.nr:'')+' '+(r.data||'')+' nga regjistri?'))return;await REG.del(r.key);if(r.key===S.key){S=Object.assign(blank(),{key:newKey()});renderAll();}renderReg();}));
+    if(!confirm('Fshi deklaratën '+(r.nr?'R '+r.nr:'')+' '+(r.data||'')+' nga regjistri?'))return;await REG.del(r.key);if(r.key===REGV){$('regDoc').innerHTML='';REGV=null;}if(r.key===S.key){S=Object.assign(blank(),{key:newKey()});renderAll();}renderReg();}));
 }
-async function openKey(k,tab){await flushSave();const d=await REG.load(k);if(!d){alert('Nuk u gjet.');return;}S=Object.assign(blank(),d,{key:k});PEND=[];
+// shikim vetëm për lexim brenda rubrikës "Deklaratat e regjistruara" (nuk ngarkohet te rubrikat 1–4)
+let REGV=null;
+async function viewReg(k,print){const d=await REG.load(k);if(!d){alert('Nuk u gjetën.');return;}
+  const keep=S;let html='',h=null;try{S=Object.assign(blank(),d,{key:k});h=S.decl?S.decl.header:null;html=ahHtml();}finally{S=keep;}
+  REGV=k;const el=$('regDoc');
+  el.innerHTML=`<div class="card noprint row" style="border-color:#93b4ff"><b>${h?'Deklarata R '+esc(h.nr)+' · '+esc(h.data):'Deklaratë pa numër'}</b><span class="mut">Raporti për printim (A4), vetëm për shikim</span><span style="flex:1"></span>
+    <button class="btn" id="rvP">Printo / PDF</button>${d.hasPdf&&ORIG_OK?'<button class="btn sec" id="rvO">Origjinali</button>':''}<button class="btn sec" id="rvE">Modifiko</button><button class="btn ghost" id="rvX">Mbyll</button></div>
+    <div class="a4wrap">${html}</div>`;
+  $('rvP').onclick=()=>printAs('portrait');$('rvX').onclick=()=>{el.innerHTML='';REGV=null;renderReg();};$('rvE').onclick=()=>openKey(k,'tFat');if($('rvO'))$('rvO').onclick=()=>showOrig(k);
+  renderReg();el.scrollIntoView({behavior:'smooth',block:'start'});
+  if(print)setTimeout(()=>printAs('portrait'),300);}
+async function openKey(k,tab){$('regDoc').innerHTML='';REGV=null;await flushSave();const d=await REG.load(k);if(!d){alert('Nuk u gjet.');return;}S=Object.assign(blank(),d,{key:k});PEND=[];
   try{localStorage.setItem('kosto_last',k);}catch(e){}$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab(tab||(S.decl?'tRap':'tDekl'));}
 function goTab(t){const b=document.querySelector(`#tabs [data-t="${t}"]`);if(b)b.click();}
 async function newDecl(){await flushSave();S=Object.assign(blank(),{key:newKey()});PEND=[];$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab('tDekl');}
@@ -1130,14 +1142,15 @@ $('bPrint3').addEventListener('click',()=>printAs('landscape'));$('bPrint4').add
 
 /* ---------- 4. A-I ---------- */
 const AH=['A','B','C','D','E','J','F','G','H'].map(k=>COLS.find(c=>c[0]===k));
-function renderAH(){const C=compute();let html='';
+function renderAH(){$('ahView').innerHTML=ahHtml();}
+function ahHtml(){const C=compute();let html='';
   S.groups.forEach((g,gi)=>{const ls=C.lines.filter(l=>l.gi===gi);if(!ls.length)return;
     html+=`<div class="a4inv"><div class="a4h"><b>${esc(g.name)}</b><span>${g.inv?'Fatura nr. '+esc(g.inv):''}${S.decl?' · Deklarata R '+esc(S.decl.header.nr)+' · '+esc(S.decl.header.data):''}</span></div>
     <table class="a4t"><colgroup><col style="width:25%"><col style="width:7%"><col style="width:6.5%"><col style="width:9%"><col style="width:10.5%"><col style="width:10.5%"><col style="width:9.5%"><col style="width:10.5%"><col style="width:11.5%"></colgroup>
     <thead><tr>${AH.map(([k])=>`<th class="${k==='A'?'':'n'}">${k}</th>`).join('')}</tr><tr class="hl">${AH.map(([k,t])=>`<th class="${k==='A'?'':'n'}">${k==='A'?'PRODUKTI':colLabel(k,t)}</th>`).join('')}</tr></thead><tbody>`;
     for(const l of ls)html+='<tr>'+AH.map(([k])=>k==='A'?`<td>${esc(l.prod)}</td>`:k==='B'?`<td class="n">${fmt(l.B)} <span class="umt">${umLbl(l.um)}</span></td>`:`<td class="n">${fmt(l[k])}</td>`).join('')+'</tr>';
     html+=`<tr class="sub"><td>Totali</td><td class="n">${fmt(ls.reduce((s,l)=>s+l.B,0))}</td><td></td><td class="n">${fmt(ls.reduce((s,l)=>s+l.D,0))}</td><td colspan="5"></td></tr></tbody></table></div>`;});
-  $('ahView').innerHTML=html||'<div class="card mut">Plotëso faturat te rubrika 2.</div>';}
+  return html||'<div class="card mut">Nuk ka fatura të plotësuara.</div>';}
 
 /* ---------- Excel export ---------- */
 async function exportXlsx(){
