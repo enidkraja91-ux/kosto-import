@@ -77,7 +77,7 @@ jobs:
           $gv = (Invoke-RestMethod "https://raw.githubusercontent.com/${{ github.repository }}/main/update/version.json").version
           $lv = (Get-Content "$ud\ui\version.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue).version
           $bv = (Get-Content "$inst\resources\app\ui\version.json" -Raw | ConvertFrom-Json).version
-          if ([version]$gv -le [version]$bv) { Check "GitHub v$gv, app-i v$bv: nuk ka perditesim te panevojshem" (-not $lv) }
+          if ([version]$gv -le [version]$bv) { Check "GitHub v$gv, app-i v${bv} - nuk ka perditesim te panevojshem" (-not $lv) }
           else { Check "Perditesimi i vertete v$gv nga GitHub u shkarkua" ($lv -eq $gv) }
           StopApp
 
