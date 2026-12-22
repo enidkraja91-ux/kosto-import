@@ -190,3 +190,11 @@ a.btn{text-decoration:none;display:inline-block}
 .pbar i{display:block;height:100%;background:var(--acc);transition:width .3s}
 .vtot{margin:10px 0 4px;font-size:1.08em;font-weight:700}
 .supd label{display:flex;gap:6px;align-items:center}
+tr.drop td{opacity:.45;text-decoration:line-through}
+tr.drop td select,tr.drop td input[type=checkbox]{text-decoration:none;opacity:1}
+tr.spr td{background:#fff7e6}
+select.act{width:100%;padding:3px;font-size:.9em}
+.delp{margin-top:10px;padding:10px 12px;background:#fff7e6;border:1px solid #f5c56b;border-radius:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.delp .mut{flex-basis:100%}
+label.pk{display:inline-block;margin-right:6px}
+td:has(> label.pk){display:flex;align-items:center}

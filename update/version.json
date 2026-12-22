@@ -1,7 +1,7 @@
 {
- "version": "1.1.1",
+ "version": "1.1.2",
  "file": "index.html",
- "sha256": "2e381be062d7982356730030f55f59a93e510f9f3ef33022e1e7ac81f801b470",
+ "sha256": "693149a0b5b7edb3a46ccd50a3c208f1dbf2f43ab7b40f651464e28d85b03cfe",
  "minShell": "1.0.0",
- "notes": "Lexim më i shpejtë (disa faqe njëkohësisht); furnitori me P.IVA dhe adresë, artikujt me kod/përshkrim/format, vlera totale e faturës"
+ "notes": "Paletat dhe ambalazhi shpërndahen te produktet; fshirje rreshti me shpërndarje; totali i faturës mbyllet me diferencë zero"
 }

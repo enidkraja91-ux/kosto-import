@@ -146,6 +146,15 @@ $('regQ').addEventListener('input',renderReg);$('bNew2').addEventListener('click
 const blankLine=()=>({prod:'',qty:'',price:'',um:'M2'});
 const UMS=[['M2','M2'],['COPË','COPË'],['KG','KG']];
 const umOf=l=>(l&&l.um)||'M2';
+const PACK_RE=/PALL?ET|PALETT|BANCAL|IMBALL|CASSA|CRATE|PACKAG|EPAL|CHARGE|SURCHARGE|TRASPORT|FREIGHT|SPESE|KOSTO TRANSP/i;
+// shpërndan vlerën te rreshtat idx sipas vlerës së tyre: ndryshon vetëm çmimi, kurrë sasia
+function spreadInto(lines,value,idx){const sv=idx.reduce((s,i)=>s+toN(lines[i].qty)*toN(lines[i].price),0);if(!(sv>0)||!value)return false;
+  const target=sv+value;const k=1+value/sv;idx.forEach(i=>{lines[i].price=+(toN(lines[i].price)*k).toFixed(6);});closeTo(lines,idx,target);return true;}
+// mbyll totalin me diferencë zero: mbetja e rrumbullakimit futet te çmimi i artikullit më të madh
+function closeTo(lines,idx,target){if(!idx.length)return;const sum=()=>idx.reduce((s,i)=>s+toN(lines[i].qty)*toN(lines[i].price),0);
+  const big=idx.slice().sort((a,b)=>toN(lines[b].qty)*toN(lines[b].price)-toN(lines[a].qty)*toN(lines[a].price))[0];
+  for(let t=0;t<3;t++){const r=+(target-sum()).toFixed(8);if(Math.abs(r)<1e-7)break;const q=toN(lines[big].qty);if(!q)break;lines[big].price=+(toN(lines[big].price)+r/q).toFixed(8);}}
+let DEL=null;
 const umLbl=u=>u==='COPË'?'copë':u==='KG'?'kg':'m²';
 const umSel=(attrs,v)=>`<select class="um" ${attrs}>${UMS.map(([k,t])=>`<option value="${k}" ${k===(v||'M2')?'selected':''}>${t}</option>`).join('')}</select>`;
 const unitGuess=u=>{u=String(u||'').toUpperCase();return /^(M2|MQ|M²|SQM|MTQ)$/.test(u)?'M2':/^KG$/.test(u)?'KG':u?'COPË':'M2';};
@@ -247,12 +256,18 @@ function renderFat(){
       <span style="flex:1"></span><button class="btn del" data-dg="${gi}">Fshi faturën</button></div>
       ${g.vat||g.adresa||(g.fat&&g.fat.length)?`<div class="supd mut" style="margin:-2px 0 8px">${g.vat?'P.IVA/VAT: <b>'+esc(g.vat)+'</b> · ':''}${g.adresa?esc(g.adresa)+' · ':''}${(g.fat||[]).map(x=>`Fatura ${esc(x.nr)}${x.data?' ('+esc(x.data)+')':''}${x.total!=null?': <b>'+fmt(x.total)+'</b>':''}`).join(' · ')}</div>`:''}
       <table class="a4t ed"><colgroup><col style="width:50%"><col style="width:17%"><col style="width:13%"><col style="width:16%"><col style="width:4%"></colgroup><thead><tr><th>A</th><th>B</th><th>C</th><th>D</th><th></th></tr><tr class="hl"><th>PRODUKTI</th><th class="n">SASI / NJËSIA</th><th class="n">CMIM/${curName()}</th><th class="n">TOTAL/${curName()}</th><th></th></tr></thead><tbody>`;
+    const dm=DEL&&DEL.g===gi?DEL:null;
     g.lines.forEach((l,li)=>{const v=toN(l.qty)*toN(l.price);tq+=toN(l.qty);tv+=v;
-      html+=`<tr><td><input class="w" data-g="${gi}" data-l="${li}" data-f="prod" value="${esc(l.prod)}"></td>
+      const pick=dm&&dm.mode==='pick'&&li!==dm.l&&!isEmpty(l);
+      html+=`<tr class="${dm&&dm.l===li?'drop':''}"><td>${pick?`<label class="pk"><input type="checkbox" data-dp="${li}" ${dm.sel[li]?'checked':''}></label>`:''}<input class="w" data-g="${gi}" data-l="${li}" data-f="prod" value="${esc(l.prod)}"></td>
       <td class="n"><div class="qu"><input class="n" type="number" step="any" data-g="${gi}" data-l="${li}" data-f="qty" value="${esc(l.qty)}">${umSel(`data-g="${gi}" data-l="${li}" data-f="um" title="Njësia"`,umOf(l))}</div></td>
-      <td class="n"><input class="n" type="number" step="any" data-g="${gi}" data-l="${li}" data-f="price" value="${esc(l.price)}"></td>
+      <td class="n"><input class="n" type="number" step="any" data-g="${gi}" data-l="${li}" data-f="price" value="${l.price===''||l.price==null?'':esc(+(+toN(l.price)).toFixed(4))}"></td>
       <td class="n" data-tot="${gi}-${li}">${v?fmt(v):''}</td><td>${li<g.lines.length-1?`<button class="btn del" data-dl="${gi}-${li}" title="Fshi">✕</button>`:''}</td></tr>`;});
-    html+=`<tr class="sub"><td>Totali</td><td class="n" data-gq="${gi}">${fmt(tq)}</td><td></td><td class="n" data-gv="${gi}">${fmt(tv)}</td><td></td></tr></tbody></table></div>`;});
+    html+=`<tr class="sub"><td>Totali</td><td class="n" data-gq="${gi}">${fmt(tq)}</td><td></td><td class="n" data-gv="${gi}">${fmt(tv)}</td><td></td></tr></tbody></table>`;
+    if(dm){const l=g.lines[dm.l];const v=toN(l.qty)*toN(l.price);
+      html+=dm.mode==='pick'?`<div class="delp">Zgjidh artikujt që marrin vlerën <b>${fmt(v)}</b> të "${esc(l.prod||'rreshti')}" (shëno kutitë majtas), pastaj: <button class="btn" data-dx="apply">Fshi dhe shpërndaje te të zgjedhurit</button><button class="btn sec" data-dx="cancel">Anulo</button></div>`
+      :`<div class="delp">Fshi rreshtin "<b>${esc(l.prod||'pa emër')}</b>" (vlera ${fmt(v)}):<button class="btn" data-dx="all">Shpërndaje vlerën te të gjithë artikujt</button><button class="btn sec" data-dx="pick">Zgjidh artikujt</button><button class="btn sec" data-dx="plain">Fshi pa shpërndarë</button><button class="btn ghost" data-dx="cancel">Anulo</button><br><span class="mut">Vlera ndahet sipas vlerës së çdo artikulli. Ndryshon vetëm çmimi, sasitë mbeten siç janë.</span></div>`;}
+    html+='</div>';});
   const tv=S.groups.flatMap(g=>g.lines).reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);const kt=S.decl?S.decl.header.totalFature:null;
   html+=`<div class="card" id="grandTot"><b>Totali i faturave: ${fmt(tv)} ${esc(S.monedha)}</b>${kt?` · Deklarata (k.22): ${fmt(kt)} · Diferenca: <span style="color:${Math.abs(tv-kt)<1?'var(--ok)':'var(--bad)'}">${fmt(tv-kt)}</span>`:''}</div>`;
   el.innerHTML=html;
@@ -265,7 +280,18 @@ function renderFat(){
         renderFat();const n=document.querySelector(key);if(n){n.focus();if(pos!=null)n.setSelectionRange(pos,pos);}}});
     i.addEventListener('change',()=>{upd();updTotals();});});
   el.querySelectorAll('[data-dg]').forEach(b=>b.addEventListener('click',()=>{if(confirm('Fshi faturën "'+S.groups[b.dataset.dg].name+'"?')){const g=S.groups.splice(b.dataset.dg,1)[0];if(S.decl)S.decl.header.eksportuesit=exporters().filter(e=>!same(e,g.name));save();renderFat();}}));
-  el.querySelectorAll('[data-dl]').forEach(b=>b.addEventListener('click',()=>{const [g,l]=b.dataset.dl.split('-');S.groups[g].lines.splice(l,1);save();renderFat();}));
+  el.querySelectorAll('[data-dl]').forEach(b=>b.addEventListener('click',()=>{const [g,l]=b.dataset.dl.split('-').map(Number);const ln=S.groups[g].lines[l];
+    if(!(toN(ln.qty)*toN(ln.price))||S.groups[g].lines.filter(x=>!isEmpty(x)).length<2){S.groups[g].lines.splice(l,1);DEL=null;save();renderFat();return;}
+    DEL={g,l,mode:'ask',sel:{}};renderFat();}));
+  el.querySelectorAll('[data-dp]').forEach(i=>i.addEventListener('change',()=>{DEL.sel[i.dataset.dp]=i.checked;}));
+  el.querySelectorAll('[data-dx]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.dx;const g=S.groups[DEL.g];const L=g.lines;const ln=L[DEL.l];const v=toN(ln.qty)*toN(ln.price);
+    if(a==='cancel'){DEL=null;renderFat();return;}
+    if(a==='pick'){DEL.mode='pick';renderFat();return;}
+    let idx=[];if(a==='all')idx=L.map((x,i)=>i!==DEL.l&&!isEmpty(x)&&toN(x.qty)*toN(x.price)>0?i:-1).filter(i=>i>=0);
+    if(a==='apply'){idx=Object.keys(DEL.sel).filter(k=>DEL.sel[k]).map(Number);if(!idx.length){alert('Zgjidh të paktën një artikull.');return;}}
+    if(a!=='plain')spreadInto(L,v,idx);
+    L.splice(DEL.l,1);const msg=a==='plain'?'Rreshti u fshi.':`Vlera ${fmt(v)} u shpërnda te ${idx.length} artikuj. Sasitë nuk ndryshuan.`;DEL=null;save();renderFat();
+    $('fatMsg').innerHTML=`<div class="msg o">${msg}</div>`;}));
 }
 
 function updTotals(){let T=0;S.groups.forEach((g,gi)=>{let q=0,v=0;g.lines.forEach((l,li)=>{const x=toN(l.qty)*toN(l.price);q+=toN(l.qty);v+=x;const c=document.querySelector(`[data-tot="${gi}-${li}"]`);if(c)c.textContent=x?fmt(x):'';});
@@ -336,23 +362,28 @@ function renderPend(){const el=$('invPrev');const names=[...new Set([...exporter
   el.innerHTML=(okN>1?`<div class="card row" style="border-color:#93b4ff"><b>${okN} fatura të lexuara nga PDF.</b> Kontrolloji, ndrysho çfarë duhet, pastaj:<button class="btn" id="bAddAll">Shto të gjitha te faturat</button></div>`:'')+PEND.map((r,ri)=>{
     if(r.err||!r.lines.length)return `<div class="card"><div class="msg e" style="margin:0">${esc(r.file)}${r.supplier?' · '+esc(r.supplier):''}: ${r.err?(r.err.includes('<a ')?r.err:esc(r.err)):r.ocrNone||r.ocr?'Nuk u gjetën rreshta produktesh në faqet e skanuara. Plotësoje me dorë.':'Nuk u gjetën rreshta produktesh (sasi × çmim = total). Plotësoje me dorë.'} <button class="btn ghost" data-px="${ri}">Mbyll</button></div></div>`;
     const f=r.applyAdj&&r.adj?(1-r.adj/100):1;
-    const sel=r.lines.filter(l=>l.ok).reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
+    r.lines.forEach(l=>{if(!l.act)l.act=l.ok===false?'drop':PACK_RE.test((l.desc||'')+' '+(l.prod||''))?'spread':'art';if(l.rcv==null)l.rcv=true;});
+    const sel=r.lines.filter(l=>l.act!=='drop').reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
+    const spV=r.lines.filter(l=>l.act==='spread').reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
+    const rc=r.lines.filter(l=>l.act==='art'&&l.rcv);const rcV=rc.reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
     return `<div class="card" style="border-color:#93b4ff"><h2>Faturë PDF: ${esc(r.file)}</h2><div class="row" style="margin-bottom:8px">
       <label>Eksportuesi <select data-ps="${ri}"><option value="">— faturë e re —</option>${names.map(n=>`<option ${n===r.supplier?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
       <label>Nr. fature <input data-pn="${ri}" value="${esc(r.nr||'')}" style="width:140px"></label><label>Data <input data-pk="${ri}" data-k="data" value="${esc(r.data||'')}" style="width:110px"></label>${r.pages?`<span class="mut">faqet ${r.pages.join(', ')} (lexuar nga foto, kontrollo)</span>`:''}</div>
       <div class="row supd" style="margin-bottom:8px"><label>P.IVA / VAT <input data-pk="${ri}" data-k="vat" value="${esc(r.vat||'')}" style="width:150px"></label><label style="flex:1">Adresa <input class="w" data-pk="${ri}" data-k="adresa" value="${esc(r.adresa||'')}"></label>
       ${r.supplier?'':'<span class="tag" style="background:#fffaeb;color:#b54708">Eksportuesi nuk u njoh, zgjidhe</span>'}</div>
-      <table class="a4t ed"><thead><tr class="hl"><th style="width:3%"></th><th style="width:13%">KODI</th><th>PËRSHKRIMI</th><th style="width:10%">FORMATI</th><th class="n" style="width:16%">SASI / NJËSIA</th><th class="n" style="width:10%">CMIM/${curName()}</th><th class="n" style="width:11%">TOTAL/${curName()}</th></tr></thead><tbody>
-      ${r.lines.map((l,li)=>`<tr><td><input type="checkbox" data-pc="${ri}-${li}" ${l.ok?'checked':''}></td><td><input class="w" data-pl="${ri}-${li}" data-k="kod" value="${esc(l.kod||'')}"></td><td><input class="w" data-pl="${ri}-${li}" data-k="desc" value="${esc(l.desc!=null?l.desc:l.prod)}"></td><td><input class="w" data-pl="${ri}-${li}" data-k="fmt" value="${esc(l.fmt||'')}"></td><td class="n"><div class="qu"><input class="n" data-pl="${ri}-${li}" data-k="qty" value="${l.qty}">${umSel(`data-pu="${ri}-${li}"`,l.um)}</div></td><td class="n"><input class="n" data-pl="${ri}-${li}" data-k="price" value="${l.price}"></td><td class="n">${fmt(toN(l.qty)*toN(l.price))}</td></tr>`).join('')}
+      <table class="a4t ed"><thead><tr class="hl"><th style="width:12%">VEPRIMI</th><th style="width:5%" title="Merr pjesë nga vlera e shpërndarë">MERR KOSTO</th><th style="width:12%">KODI</th><th>PËRSHKRIMI</th><th style="width:10%">FORMATI</th><th class="n" style="width:16%">SASI / NJËSIA</th><th class="n" style="width:10%">CMIM/${curName()}</th><th class="n" style="width:11%">TOTAL/${curName()}</th></tr></thead><tbody>
+      ${r.lines.map((l,li)=>`<tr class="${l.act==='drop'?'drop':l.act==='spread'?'spr':''}"><td><select class="act" data-pc="${ri}-${li}"><option value="art" ${l.act==='art'?'selected':''}>Artikull</option><option value="spread" ${l.act==='spread'?'selected':''}>Shpërndaj vlerën</option><option value="drop" ${l.act==='drop'?'selected':''}>Hiq</option></select></td><td style="text-align:center">${l.act==='art'?`<input type="checkbox" data-pr="${ri}-${li}" ${l.rcv?'checked':''}>`:''}</td><td><input class="w" data-pl="${ri}-${li}" data-k="kod" value="${esc(l.kod||'')}"></td><td><input class="w" data-pl="${ri}-${li}" data-k="desc" value="${esc(l.desc!=null?l.desc:l.prod)}"></td><td><input class="w" data-pl="${ri}-${li}" data-k="fmt" value="${esc(l.fmt||'')}"></td><td class="n"><div class="qu"><input class="n" data-pl="${ri}-${li}" data-k="qty" value="${l.qty}">${umSel(`data-pu="${ri}-${li}"`,l.um)}</div></td><td class="n"><input class="n" data-pl="${ri}-${li}" data-k="price" value="${l.price}"></td><td class="n">${fmt(toN(l.qty)*toN(l.price))}</td></tr>`).join('')}
       </tbody></table>
       ${r.adj?`<label class="row" style="gap:6px;margin:6px 0"><input type="checkbox" data-pj="${ri}" ${r.applyAdj?'checked':''}> Apliko te çmimet ${r.adj>0?'zbritjen':'shtesën'} e faturës ${fmt(Math.abs(r.adj),2)}%${r.total?' (totali i paguar '+fmt(r.total)+')':''}. <span class="mut">Deklarata doganore zakonisht përdor çmimet pa zbritjen e pagesës, prandaj nuk aplikohet vetë.</span></label>`:''}
+      ${spV?`<div class="msg ${rcV?'o':'e'}" style="margin:6px 0">Vlera për t'u shpërndarë (paleta, ambalazh etj.): <b>${fmt(spV)}</b> → te ${rc.length} artikuj (${rcV?'çmimet rriten +'+fmt(spV/rcV*100,2)+'%':'zgjidh të paktën një artikull te "MERR KOSTO"'}). Sasitë nuk ndryshojnë, totali i faturës mbetet i njëjtë.</div>`:''}
       <div class="vtot">VLERA TOTALE E FATURËS: <input class="n" data-pk="${ri}" data-k="total" value="${r.total!=null?r.total:''}" style="width:130px"> ${esc(S.monedha||'EUR')} <span class="mut">(e lexuar nga fatura, mund ta ndryshosh)</span></div>
       <p>Shuma e artikujve të zgjedhur: <b>${fmt(sel)}</b>${f!==1?` · me rregullim: <b>${fmt(sel*f)}</b>`:''}${r.total?` · Vlera totale e faturës: <b>${fmt(r.total)}</b> <span style="color:${Math.abs(sel*f-r.total)<0.05?'var(--ok)':'var(--warn)'}">${Math.abs(sel*f-r.total)<0.05?'✔ përputhet':'⚠ dif. '+fmt(sel*f-r.total)+(r.adj&&!r.applyAdj?' (zbritja e pagesës, shiko më lart)':' (kontrollo transport, zbritje ose rreshta të humbur)')}</span>`:''}</p>
       <div class="row"><button class="btn" data-pa="${ri}">Shto te faturat</button><button class="btn sec" data-px="${ri}">Anulo</button></div></div>`;}).join('');
   el.querySelectorAll('[data-px]').forEach(b=>b.addEventListener('click',()=>{PEND.splice(b.dataset.px,1);renderPend();}));
   el.querySelectorAll('[data-ps]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.ps].supplier=i.value;}));
   el.querySelectorAll('[data-pn]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pn].nr=i.value;}));
-  el.querySelectorAll('[data-pc]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pc.split('-');PEND[a].lines[b].ok=i.checked;renderPend();}));
+  el.querySelectorAll('[data-pc]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pc.split('-');const l=PEND[a].lines[b];l.act=i.value;l.ok=i.value!=='drop';renderPend();}));
+  el.querySelectorAll('[data-pr]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pr.split('-');PEND[a].lines[b].rcv=i.checked;renderPend();}));
   el.querySelectorAll('[data-pk]').forEach(i=>i.addEventListener('change',()=>{const r=PEND[i.dataset.pk];const k=i.dataset.k;r[k]=k==='total'?(i.value===''?null:toN(i.value)):i.value;if(k==='total')renderPend();}));
   el.querySelectorAll('[data-pl]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pl.split('-');const k=i.dataset.k;PEND[a].lines[b][k]=['prod','kod','desc','fmt'].includes(k)?i.value:toN(i.value);renderPend();}));
   el.querySelectorAll('[data-pu]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pu.split('-');PEND[a].lines[b].um=i.value;}));
@@ -361,7 +392,15 @@ function renderPend(){const el=$('invPrev');const names=[...new Set([...exporter
     if(!g){g={name,inv:'',lines:[]};S.groups.push(g);}
     g.lines=g.lines.filter(l=>!isEmpty(l));const f=r.applyAdj&&r.adj?(1-r.adj/100):1;
     const pn=l=>l.desc!=null?[l.kod,l.desc,l.fmt].filter(x=>String(x||'').trim()).join(' '):l.prod;
-    g.lines.push(...r.lines.filter(l=>l.ok).map(l=>({prod:pn(l),qty:toN(l.qty),price:+(toN(l.price)*f).toFixed(4),um:l.um||'M2'})));
+    const keep=r.lines.filter(l=>(l.act||'art')==='art');
+    const nl=keep.map(l=>({prod:pn(l),qty:toN(l.qty),price:+(toN(l.price)*f).toFixed(4),um:l.um||'M2'}));
+    const spV=r.lines.filter(l=>l.act==='spread').reduce((s,l)=>s+toN(l.qty)*toN(l.price),0)*f;
+    let idx=keep.map((l,i)=>l.rcv!==false?i:-1).filter(i=>i>=0);if(!idx.length)idx=keep.map((l,i)=>i);
+    if(spV)spreadInto(nl,spV,idx);
+    // totali i faturës mbyllet gjithmonë me diferencë zero
+    const gross=r.lines.filter(l=>l.act!=='drop').reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
+    closeTo(nl,idx,r.applyAdj&&r.total?toN(r.total):+(gross*f).toFixed(2));
+    g.lines.push(...nl);
     if(r.nr)g.inv=g.inv?(String(g.inv).includes(r.nr)?g.inv:g.inv+', '+r.nr):r.nr;
     if(r.vat&&!g.vat)g.vat=r.vat;if(r.adresa&&!g.adresa)g.adresa=r.adresa;
     g.fat=(g.fat||[]).filter(x=>x.nr!==r.nr).concat([{nr:r.nr||'',data:r.data||'',total:r.total!=null?toN(r.total):null}]);return name;};
