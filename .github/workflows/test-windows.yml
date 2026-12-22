@@ -1,0 +1,108 @@
+name: Testo instaluesin ne Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'shkarko/**'
+      - '.github/workflows/test-windows.yml'
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testo instalimin, ikonen, hapjen dhe perditesimin
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $results = [System.Collections.Generic.List[string]]::new()
+          $failed = $false
+          function Check($name, $ok) {
+            if ($ok) { $script:results.Add("OK    $name") } else { $script:results.Add("GABIM $name"); $script:failed = $true }
+            Write-Host ($(if ($ok) {'OK   '} else {'GABIM'}) + " $name")
+          }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($file) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("shots\$file", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function StopApp { Get-Process KostoImport -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+
+          # 1. Shkarko instaluesin nga lidhja publike (si perdoruesi)
+          $url = "https://github.com/${{ github.repository }}/raw/main/shkarko/KostoImport-Setup.exe"
+          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\KostoImport-Setup.exe"
+          $size = (Get-Item "$env:RUNNER_TEMP\KostoImport-Setup.exe").Length
+          Check "Shkarkimi nga lidhja direkte ($([math]::Round($size/1MB)) MB)" ($size -gt 50MB)
+
+          # 2. Instalimi
+          $p = Start-Process "$env:RUNNER_TEMP\KostoImport-Setup.exe" -ArgumentList '/S' -PassThru -Wait
+          $inst = "$env:LOCALAPPDATA\Programs\KostoImport"
+          Check "Instaluesi mbaroi pa gabim (kodi $($p.ExitCode))" ($p.ExitCode -eq 0)
+          Check "KostoImport.exe u instalua" (Test-Path "$inst\KostoImport.exe")
+          Check "Uninstall.exe u krijua" (Test-Path "$inst\Uninstall.exe")
+          $desk = [Environment]::GetFolderPath('Desktop')
+          $lnk = Join-Path $desk 'Kosto Importi.lnk'
+          Check "Ikona 'Kosto Importi' ne Desktop" (Test-Path $lnk)
+          $sm = Join-Path ([Environment]::GetFolderPath('Programs')) 'Kosto Importi\Kosto Importi.lnk'
+          Check "Ikona ne menune Start" (Test-Path $sm)
+          $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          Check "Ikona e Desktop-it hap KostoImport.exe ($($sc.TargetPath))" ($sc.TargetPath -like '*KostoImport.exe')
+          Check "Ikona ka figuren kosto.ico" ($sc.IconLocation -like '*kosto.ico*')
+          $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\KostoImporti' -ErrorAction SilentlyContinue
+          Check "Shfaqet te 'Apps & features' ($($reg.DisplayName) $($reg.DisplayVersion))" ($reg.DisplayName -eq 'Kosto Importi')
+
+          # 3. Hapja nga ikona e Desktop-it, me adresen e vertete te perditesimeve
+          $ud = "$env:APPDATA\Kosto Importi"
+          Invoke-Item $lnk
+          Start-Sleep 25
+          $proc = Get-Process KostoImport -ErrorAction SilentlyContinue
+          Check "App-i u hap nga ikona e Desktop-it" ($null -ne $proc)
+          $title = ($proc | Where-Object MainWindowTitle | Select-Object -First 1).MainWindowTitle
+          Check "Dritarja e app-it u shfaq ('$title')" ([bool]$title)
+          Shot '1-app-i-hapur.png'
+          Check "Me GitHub v1.0.0 nuk ka perditesim te panevojshem" (-not (Test-Path "$ud\ui\version.json"))
+          StopApp
+
+          # 4. Perditesimi: server lokal me versionin 1.0.1
+          $srv = Start-Process python -ArgumentList '-m','http.server','8765','--directory','test/update-1.0.1' -PassThru -WindowStyle Hidden
+          Start-Sleep 3
+          $env:KOSTO_UPDATE_URL = 'http://127.0.0.1:8765'
+          Start-Process "$inst\KostoImport.exe"
+          Start-Sleep 30
+          Shot '2-njoftimi-perditesimit.png'
+          $uv = Get-Content "$ud\ui\version.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+          Check "Perditesimi 1.0.1 u shkarkua dhe u verifikua" ($uv.version -eq '1.0.1')
+          StopApp
+          Remove-Item Env:KOSTO_UPDATE_URL
+          Stop-Process -Id $srv.Id -Force
+
+          # 5. Rihapja: app-i duhet te ngarkoje 1.0.1
+          Invoke-Item $lnk
+          Start-Sleep 25
+          Shot '3-pas-rihapjes.png'
+          Check "Pas rihapjes app-i punon" ($null -ne (Get-Process KostoImport -ErrorAction SilentlyContinue))
+          StopApp
+
+          # 6. Cinstalimi
+          $u = Start-Process "$inst\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
+          Start-Sleep 8
+          Check "Cinstalimi heq ikonen nga Desktop-i" (-not (Test-Path $lnk))
+          Check "Cinstalimi heq programin" (-not (Test-Path "$inst\KostoImport.exe"))
+
+          $results | Set-Content shots\rezultati.txt -Encoding utf8
+          Write-Host '----'; $results | ForEach-Object { Write-Host $_ }
+          if ($failed) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rezultati-windows
+          path: shots

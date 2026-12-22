@@ -12,3 +12,7 @@ Të dhënat (deklaratat, faturat) ruhen vetëm në PC, te `OneDrive\KostoImport`
 1. Ndrysho `src/body2.html` / `src/style.css`.
 2. `python3 src/build.py 1.0.X` ndërton `update/index.html` dhe `update/version.json` (me sha256).
 3. Commit dhe push në `main`. App-i e gjen në hapjen e radhës ose brenda 2 orësh dhe kërkon "Rihap".
+
+## Shkarko
+
+Instaluesi për Windows: **[KostoImport-Setup.exe](https://github.com/enidkraja91-ux/kosto-import/raw/main/shkarko/KostoImport-Setup.exe)**. Hape, kliko Next, pastaj Finish dhe ikona "Kosto Importi" del në Desktop.
