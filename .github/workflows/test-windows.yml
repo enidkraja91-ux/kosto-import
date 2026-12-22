@@ -71,8 +71,14 @@ jobs:
           $title = ($proc | Where-Object MainWindowTitle | Select-Object -First 1).MainWindowTitle
           Check "Dritarja e app-it u shfaq ('$title')" ([bool]$title)
           Shot '1-app-i-hapur.png'
-          Check "Me GitHub v1.0.0 nuk ka perditesim te panevojshem" (-not (Test-Path "$ud\ui\version.json"))
+          Start-Sleep 20
+          Shot '1b-perditesimi-nga-github.png'
+          $gv = (Invoke-RestMethod "https://raw.githubusercontent.com/${{ github.repository }}/main/update/version.json").version
+          $lv = (Get-Content "$ud\ui\version.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue).version
+          if ($gv -eq '1.0.0') { Check "Me GitHub v1.0.0 nuk ka perditesim te panevojshem" (-not $lv) }
+          else { Check "Perditesimi i vertete v$gv nga GitHub u shkarkua" ($lv -eq $gv) }
           StopApp
+          Remove-Item "$ud\ui" -Recurse -Force -ErrorAction SilentlyContinue
 
           # 4. Perditesimi: server lokal me versionin 1.0.1
           $srv = Start-Process python -ArgumentList '-m','http.server','8765','--directory','test/update-1.0.1' -PassThru -WindowStyle Hidden

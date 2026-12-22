@@ -163,6 +163,7 @@ main{max-width:none!important}
 @media screen{.panel .pgrid select{width:100%;padding:5px 3px}.panel .pgrid td{padding:3px 3px}.panel .btn.del{padding:2px 3px}}
 .upd{display:flex;gap:12px;align-items:center;background:#1f5eff;color:#fff;padding:9px 18px;font-size:15px}
 .upd .btn{background:#fff;color:#1f5eff}
+.upd .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.8)}
 .reg tr.cur td{background:#eef4ff}
 .reg td{vertical-align:middle}
 @media screen{#tReg{max-width:1300px;margin:0 auto}}
