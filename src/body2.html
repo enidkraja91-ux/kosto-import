@@ -4,6 +4,7 @@
   <h1>Kosto Importi</h1><span class="mut" id="hdrInfo" style="color:#9ca3af"></span>
   <span class="sp"></span>
   <span class="mut" id="verInfo" style="color:#6b7280;font-size:12px"></span>
+  <button class="btn sec hidden" id="bClose" title="Ruan dhe mbyll deklaratën e hapur; rubrikat mbeten bosh">Mbyll deklaratën</button>
   <button class="btn sec" id="bNew">+ Deklaratë e re</button>
   <button class="btn sec" id="bSave" title="Ruaj një kopje rezervë në skedar">Kopje rezervë</button>
   <button class="btn sec" id="bOpen" title="Hap një kopje rezervë">Hap kopje</button>
@@ -112,7 +113,7 @@ const REG=window.kosto?{list:()=>window.kosto.list(),load:k=>window.kosto.load(k
   del:async k=>{localStorage.removeItem('kreg_'+k);}};
 const hasContent=x=>!!(x.decl||x.groups.some(g=>g.lines.some(l=>!isEmpty(l))));
 let saveT=null;
-function save(){try{localStorage.setItem('kosto_last',S.key);}catch(e){}
+function save(){try{localStorage.setItem('kosto_last',S.key);}catch(e){}const bc=document.getElementById('bClose');if(bc)bc.classList.toggle('hidden',!hasContent(S));
   clearTimeout(saveT);saveT=setTimeout(()=>{if(hasContent(S)){S._mt=Date.now();REG.save(S.key,JSON.stringify(S)).catch(e=>console.error(e));}},400);}
 function flushSave(){clearTimeout(saveT);if(hasContent(S)){S._mt=Date.now();return REG.save(S.key,JSON.stringify(S));}return Promise.resolve();}
 window.addEventListener('beforeunload',()=>{if(hasContent(S)){S._mt=Date.now();REG.save(S.key,JSON.stringify(S));}});
@@ -599,13 +600,15 @@ $('bOpen').addEventListener('click',()=>$('fProj').click());
 $('fProj').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await flushSave();S=Object.assign(blank(),JSON.parse(await f.text()));if(!S.key)S.key=newKey();save();renderAll();goTab('tDekl');}catch(err){alert('Skedar i pavlefshëm: '+err.message);}});
 $('bNew').addEventListener('click',newDecl);
 
-function renderAll(){renderReg();const h=S.decl?S.decl.header:null;$('hdrInfo').textContent=h?`Deklarata R ${h.nr} · ${h.data} · kursi ${h.kursi}`:'';
+async function closeDecl(){await flushSave();S=Object.assign(blank(),{key:newKey()});PEND=[];DEL=null;$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab('tReg');}
+$('bClose').addEventListener('click',closeDecl);
+function renderAll(){renderReg();$('bClose').classList.toggle('hidden',!hasContent(S));const h=S.decl?S.decl.header:null;$('hdrInfo').textContent=h?`Deklarata R ${h.nr} · ${h.data} · kursi ${h.kursi}`:'';
   renderDecl();renderFat();renderRap();renderAH();}
 /* ---------- nisja + përditësimet ---------- */
 (async()=>{
   // kalim nga versioni i vjetër (localStorage) në regjistër
   try{const old=localStorage.getItem('kostoImport2');if(old&&!localStorage.getItem('kosto_migr')){const o=Object.assign(blank(),JSON.parse(old));if(hasContent(o)){o.key=o.key||newKey();o._mt=Date.now();await REG.save(o.key,JSON.stringify(o));}localStorage.setItem('kosto_migr','1');}}catch(e){}
-  try{const k=localStorage.getItem('kosto_last');if(k){const d=await REG.load(k);if(d)S=Object.assign(blank(),d,{key:k});}}catch(e){}
+  // app-i hapet gjithmonë bosh: rubrikat 1–4 mbushen vetëm me "Modifiko" ose "+ Deklaratë e re"
   renderAll();
   if(window.kosto){const inf=await window.kosto.info();$('verInfo').textContent='v'+inf.version;
     const showData=d=>{$('dataInfo').innerHTML=`<div class="row" style="margin-top:8px"><span>Dosja e të dhënave: <b>${esc(d)}</b></span><button class="btn sec" id="bOD">Hap dosjen</button><button class="btn sec" id="bCD">Ndrysho dosjen</button><button class="btn sec" id="bCU">Kontrollo për përditësim</button></div>`;
