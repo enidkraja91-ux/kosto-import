@@ -7,6 +7,9 @@ on:
       - 'shkarko/**'
       - '.github/workflows/test-windows.yml'
 
+permissions:
+  contents: write
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -75,7 +78,8 @@ jobs:
           $srv = Start-Process python -ArgumentList '-m','http.server','8765','--directory','test/update-1.0.1' -PassThru -WindowStyle Hidden
           Start-Sleep 3
           $env:KOSTO_UPDATE_URL = 'http://127.0.0.1:8765'
-          Start-Process "$inst\KostoImport.exe"
+          Write-Host ("sha256 i skedarit test: " + (Get-FileHash test/update-1.0.1/index.html).Hash)
+          Start-Process "$inst\KostoImport.exe" -RedirectStandardOutput shots\app-out.txt -RedirectStandardError shots\app-err.txt
           Start-Sleep 30
           Shot '2-njoftimi-perditesimit.png'
           $uv = Get-Content "$ud\ui\version.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
@@ -101,8 +105,14 @@ jobs:
           Write-Host '----'; $results | ForEach-Object { Write-Host $_ }
           if ($failed) { exit 1 }
 
-      - uses: actions/upload-artifact@v4
+      - name: Ruaj fotot te dega testi-windows
         if: always()
-        with:
-          name: rezultati-windows
-          path: shots
+        shell: pwsh
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git checkout --orphan testi-windows
+          git rm -rfq --cached .
+          git add -f shots
+          git commit -qm "Rezultati i testit ne Windows"
+          git push -f origin testi-windows
