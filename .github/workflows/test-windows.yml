@@ -46,7 +46,8 @@ jobs:
           Check "Shkarkimi nga lidhja direkte ($([math]::Round($size/1MB)) MB)" ($size -gt 50MB)
 
           # 2. Instalimi
-          $p = Start-Process "$env:RUNNER_TEMP\KostoImport-Setup.exe" -ArgumentList '/S' -PassThru -Wait
+          # instalo nga skedari i repos (lidhja publike mund te kete cache disa minuta)
+          $p = Start-Process "shkarko\KostoImport-Setup.exe" -ArgumentList '/S' -PassThru -Wait
           $inst = "$env:LOCALAPPDATA\Programs\KostoImport"
           Check "Instaluesi mbaroi pa gabim (kodi $($p.ExitCode))" ($p.ExitCode -eq 0)
           Check "KostoImport.exe u instalua" (Test-Path "$inst\KostoImport.exe")
@@ -75,8 +76,17 @@ jobs:
           Shot '1b-perditesimi-nga-github.png'
           $gv = (Invoke-RestMethod "https://raw.githubusercontent.com/${{ github.repository }}/main/update/version.json").version
           $lv = (Get-Content "$ud\ui\version.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue).version
-          if ($gv -eq '1.0.0') { Check "Me GitHub v1.0.0 nuk ka perditesim te panevojshem" (-not $lv) }
+          $bv = (Get-Content "$inst\resources\app\ui\version.json" -Raw | ConvertFrom-Json).version
+          if ([version]$gv -le [version]$bv) { Check "GitHub v$gv, app-i v$bv: nuk ka perditesim te panevojshem" (-not $lv) }
           else { Check "Perditesimi i vertete v$gv nga GitHub u shkarkua" ($lv -eq $gv) }
+          StopApp
+
+          # 3b. Leximi i nje fature te skanuar (OCR) brenda app-it
+          Push-Location test/ocr; npm install --no-save --silent playwright-core@1 | Out-Null; Pop-Location
+          Start-Process "$inst\KostoImport.exe" -ArgumentList '--remote-debugging-port=9333'
+          Start-Sleep 12
+          node test/ocr/testo-ocr.js shots\4-fature-e-skanuar.png
+          Check "Fatura e skanuar u lexua (4 rreshta, sasi, njesi, cmim)" ($LASTEXITCODE -eq 0)
           StopApp
           Remove-Item "$ud\ui" -Recurse -Force -ErrorAction SilentlyContinue
 
@@ -89,7 +99,7 @@ jobs:
           Start-Sleep 30
           Shot '2-njoftimi-perditesimit.png'
           $uv = Get-Content "$ud\ui\version.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
-          Check "Perditesimi 1.0.1 u shkarkua dhe u verifikua" ($uv.version -eq '1.0.1')
+          Check "Perditesimi test 9.0.0 u shkarkua dhe u verifikua" ($uv.version -eq '9.0.0')
           StopApp
           Remove-Item Env:KOSTO_UPDATE_URL
           Stop-Process -Id $srv.Id -Force

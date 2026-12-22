@@ -1,7 +1,7 @@
 {
- "version": "1.0.1",
+ "version": "1.1.0",
  "file": "index.html",
- "sha256": "63c71f2e9a9cc59ea77649a1b3653ef7e09bc4fc06dbc00fbf886ccb3401e759",
+ "sha256": "78bce8e61323413110307430e728735e3d17087e6bae8965f55539c32c34340e",
  "minShell": "1.0.0",
- "notes": "Butoni 'Më vonë' duket qartë"
+ "notes": "Lexim i faturave të skanuara, njësia M2/COPË, PDF-ja origjinale e deklaratës"
 }

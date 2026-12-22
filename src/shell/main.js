@@ -1,7 +1,7 @@
 // Kosto Importi – guaska e app-it për PC (Electron)
 const { app, BrowserWindow, ipcMain, shell, dialog, Menu, net } = require('electron');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const SHELL_VERSION = '1.0.0';
+const SHELL_VERSION = '1.1.0';
 const UPDATE_URL = process.env.KOSTO_UPDATE_URL || 'https://raw.githubusercontent.com/enidkraja91-ux/kosto-import/main/update';
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -59,6 +59,14 @@ ipcMain.handle('reg:load', (e, k) => { if (!okKey(k)) return null; return readJS
 ipcMain.handle('reg:save', (e, k, json) => { if (!okKey(k) || typeof json !== 'string') return false; JSON.parse(json); writeAtomic(path.join(regDir(), k + '.json'), json); return true; });
 ipcMain.handle('reg:del', (e, k) => { if (!okKey(k)) return false; const p = path.join(regDir(), k + '.json'); if (!fs.existsSync(p)) return false;
   const bin = path.join(dataDir(), 'te_fshira'); fs.mkdirSync(bin, { recursive: true }); fs.renameSync(p, path.join(bin, k + '_' + Date.now() + '.json')); return true; });
+// ---- PDF-ja origjinale e deklaratës (dosja deklarata\pdf) ----
+const pdfPath = k => path.join(regDir(), 'pdf', k + '.pdf');
+ipcMain.handle('pdf:save', (e, k, bytes) => { if (!okKey(k) || !bytes) return false; writeAtomic(pdfPath(k), Buffer.from(bytes)); return true; });
+ipcMain.handle('pdf:load', (e, k) => { if (!okKey(k) || !fs.existsSync(pdfPath(k))) return null; return new Uint8Array(fs.readFileSync(pdfPath(k))); });
+ipcMain.handle('pdf:has', (e, k) => okKey(k) && fs.existsSync(pdfPath(k)));
+// ---- OCR (lexim i faturave të skanuara), skedarët brenda app-it ----
+const OCR_FILES = ['worker.min.js', 'tesseract-core-simd-lstm.wasm.js', 'eng.traineddata.gz', 'ita.traineddata.gz'];
+ipcMain.handle('ocr:asset', (e, n) => { if (!OCR_FILES.includes(n)) return null; return new Uint8Array(fs.readFileSync(path.join(__dirname, 'ocr', n))); });
 ipcMain.handle('app:info', () => ({ version: loaded ? loaded.version : '?', shell: SHELL_VERSION, dataDir: dataDir() }));
 ipcMain.handle('app:relaunch', () => { app.relaunch(); app.exit(0); });
 ipcMain.handle('app:openData', () => { fs.mkdirSync(regDir(), { recursive: true }); return shell.openPath(dataDir()); });

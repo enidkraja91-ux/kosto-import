@@ -9,6 +9,10 @@ contextBridge.exposeInMainWorld('kosto', {
   openData: () => ipcRenderer.invoke('app:openData'),
   chooseData: () => ipcRenderer.invoke('app:chooseData'),
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
+  savePdf: (k, bytes) => ipcRenderer.invoke('pdf:save', k, bytes),
+  loadPdf: k => ipcRenderer.invoke('pdf:load', k),
+  hasPdf: k => ipcRenderer.invoke('pdf:has', k),
+  ocrAsset: n => ipcRenderer.invoke('ocr:asset', n),
   onUpdate: cb => ipcRenderer.on('update-ready', (e, d) => cb(d)),
   onShellUpdate: cb => ipcRenderer.on('update-shell', (e, d) => cb(d)),
 });
