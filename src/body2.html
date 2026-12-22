@@ -245,6 +245,7 @@ function renderFat(){
     html+=`<div class="card"><div class="row" style="margin-bottom:8px"><input class="w" style="max-width:380px;font-weight:600" data-g="${gi}" data-f="name" value="${esc(g.name)}">
       <input style="width:160px" placeholder="Nr. fature" data-g="${gi}" data-f="inv" value="${esc(g.inv||'')}">
       <span style="flex:1"></span><button class="btn del" data-dg="${gi}">Fshi faturën</button></div>
+      ${g.vat||g.adresa||(g.fat&&g.fat.length)?`<div class="supd mut" style="margin:-2px 0 8px">${g.vat?'P.IVA/VAT: <b>'+esc(g.vat)+'</b> · ':''}${g.adresa?esc(g.adresa)+' · ':''}${(g.fat||[]).map(x=>`Fatura ${esc(x.nr)}${x.data?' ('+esc(x.data)+')':''}${x.total!=null?': <b>'+fmt(x.total)+'</b>':''}`).join(' · ')}</div>`:''}
       <table class="a4t ed"><colgroup><col style="width:50%"><col style="width:17%"><col style="width:13%"><col style="width:16%"><col style="width:4%"></colgroup><thead><tr><th>A</th><th>B</th><th>C</th><th>D</th><th></th></tr><tr class="hl"><th>PRODUKTI</th><th class="n">SASI / NJËSIA</th><th class="n">CMIM/${curName()}</th><th class="n">TOTAL/${curName()}</th><th></th></tr></thead><tbody>`;
     g.lines.forEach((l,li)=>{const v=toN(l.qty)*toN(l.price);tq+=toN(l.qty);tv+=v;
       html+=`<tr><td><input class="w" data-g="${gi}" data-l="${li}" data-f="prod" value="${esc(l.prod)}"></td>
@@ -286,31 +287,35 @@ const pendNames=()=>[...new Set([...exporters(),...S.groups.map(g=>g.name)])];
 async function readInvoicePages(A,idx,fname,msgEl){
   const names=pendNames();
   const tIdx=idx.filter(i=>A.kind[i]==='text'),sIdx=idx.filter(i=>A.kind[i]==='scan');
-  if(tIdx.length){const r=parseInvoiceTokens(tIdx.map(i=>A.pages[i]),names);r.file=fname;r.lines.forEach(l=>{l.um=unitGuess(l.unit);});
+  if(tIdx.length){const r=parseInvoiceTokens(tIdx.map(i=>A.pages[i]),names);r.file=fname;r.lines.forEach(l=>{l.um=unitGuess(l.unit);Object.assign(l,splitProd(l.prod));});
     if(r.lines.length)PEND.push(r);else if(!sIdx.length)PEND.push({file:fname,lines:[]});}
   if(!sIdx.length)return;
   if(!OCR_OK){PEND.push({file:fname,lines:[],err:'Faturat në këtë PDF janë të skanuara (foto). Leximi i tyre kërkon versionin e ri të app-it: '+NEW_SETUP_TXT});return;}
   const show=t=>{if(msgEl)msgEl.innerHTML=`<div class="msg w">${t}</div>`;};
-  show('Duke përgatitur leximin e faturave të skanuara…');
-  const w=await ocrWorker();const out=[];
-  for(let n=0;n<sIdx.length;n++){const p=sIdx[n]+1;show(`Duke lexuar faturat e skanuara: faqja ${n+1} nga ${sIdx.length} (faqja ${p} e PDF-së)…`);
-    const c=await pageCanvas(A.doc,p);const r=await w.recognize(c);out.push({page:p,text:r.data.text});c.width=c.height=0;}
+  const N=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1,sIdx.length));
+  show(`Duke përgatitur leximin e faturave të skanuara (${sIdx.length} faqe, ${N} njëkohësisht)…`);
+  const ws=await ocrPool(N);const out=new Array(sIdx.length);let next=0,done=0;const t0=Date.now();
+  const prog=()=>{const pc=Math.round(done*100/sIdx.length);const el=(Date.now()-t0)/1000;const rem=done?Math.round(el/done*(sIdx.length-done)):0;
+    show(`Duke lexuar faturat e skanuara: <b>${done} nga ${sIdx.length}</b> faqe${done?` · rreth ${rem>=60?Math.floor(rem/60)+' min '+(rem%60)+' sek':rem+' sek'} të mbetura`:''}<div class="pbar"><i style="width:${pc}%"></i></div>`);};
+  prog();
+  await Promise.all(ws.map(async w=>{while(next<sIdx.length){const k=next++;const p=sIdx[k]+1;
+    const c=await pageCanvas(A.doc,p);const r=await w.recognize(c);out[k]={page:p,text:r.data.text};c.width=c.height=0;done++;prog();}}));
   const inv=parseOcrInvoices(out,names);
   if(!inv.length){PEND.push({file:fname,lines:[],ocrNone:true});return;}
   for(const r of inv){r.file=fname;r.applyAdj=false;PEND.push(r);}
 }
-let OCRW=null;
+let OCRA=null;const OCRP=[];
+async function ocrPool(n){while(OCRP.length<n)OCRP.push(await ocrWorker());return OCRP.slice(0,n);}
 async function ocrWorker(){
-  if(OCRW)return OCRW;
-  const asset=async(n,type)=>URL.createObjectURL(new Blob([await window.kosto.ocrAsset(n)],{type}));
+  if(!OCRA){const asset=async(n,type)=>URL.createObjectURL(new Blob([await window.kosto.ocrAsset(n)],{type}));
   const core=await asset('tesseract-core-simd-lstm.wasm.js','text/javascript');
   const KL={eng:await asset('eng.traineddata.gz','application/octet-stream'),ita:await asset('ita.traineddata.gz','application/octet-stream')};
   const wtxt=new TextDecoder().decode(await window.kosto.ocrAsset('worker.min.js'));
   const pre=`self.__KL=${JSON.stringify(KL)};const __f=self.fetch.bind(self);self.fetch=function(u,o){const m=String(u).match(/kosto-lang\\/(\\w+)\\.traineddata/);return __f(m?self.__KL[m[1]]:u,o);};\n`;
-  const wurl=URL.createObjectURL(new Blob([pre+wtxt],{type:'text/javascript'}));
-  OCRW=await Tesseract.createWorker(['eng','ita'],1,{workerPath:wurl,corePath:core+'#.js',langPath:'kosto-lang',workerBlobURL:false,cacheMethod:'none',gzip:true});
-  await OCRW.setParameters({preserve_interword_spaces:'1'});
-  return OCRW;}
+  OCRA={core,wurl:URL.createObjectURL(new Blob([pre+wtxt],{type:'text/javascript'}))};}
+  const w=await Tesseract.createWorker(['eng','ita'],1,{workerPath:OCRA.wurl,corePath:OCRA.core+'#.js',langPath:'kosto-lang',workerBlobURL:false,cacheMethod:'none',gzip:true});
+  await w.setParameters({preserve_interword_spaces:'1'});
+  return w;}
 async function pageCanvas(doc,p){const pg=await doc.getPage(p);const v0=pg.getViewport({scale:1});const sc=Math.min(3.5,1700/v0.width);const vp=pg.getViewport({scale:sc});
   const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
   await pg.render({canvasContext:ctx,viewport:vp}).promise;return c;}
@@ -334,26 +339,32 @@ function renderPend(){const el=$('invPrev');const names=[...new Set([...exporter
     const sel=r.lines.filter(l=>l.ok).reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
     return `<div class="card" style="border-color:#93b4ff"><h2>Faturë PDF: ${esc(r.file)}</h2><div class="row" style="margin-bottom:8px">
       <label>Eksportuesi <select data-ps="${ri}"><option value="">— faturë e re —</option>${names.map(n=>`<option ${n===r.supplier?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
-      <label>Nr. fature <input data-pn="${ri}" value="${esc(r.nr||'')}" style="width:140px"></label><span class="mut">Data: ${esc(r.data||'')}</span>${r.pages?`<span class="mut">· faqet ${r.pages.join(', ')} (lexuar nga foto, kontrollo)</span>`:''}
+      <label>Nr. fature <input data-pn="${ri}" value="${esc(r.nr||'')}" style="width:140px"></label><label>Data <input data-pk="${ri}" data-k="data" value="${esc(r.data||'')}" style="width:110px"></label>${r.pages?`<span class="mut">faqet ${r.pages.join(', ')} (lexuar nga foto, kontrollo)</span>`:''}</div>
+      <div class="row supd" style="margin-bottom:8px"><label>P.IVA / VAT <input data-pk="${ri}" data-k="vat" value="${esc(r.vat||'')}" style="width:150px"></label><label style="flex:1">Adresa <input class="w" data-pk="${ri}" data-k="adresa" value="${esc(r.adresa||'')}"></label>
       ${r.supplier?'':'<span class="tag" style="background:#fffaeb;color:#b54708">Eksportuesi nuk u njoh, zgjidhe</span>'}</div>
-      <table class="a4t ed"><thead><tr class="hl"><th style="width:3%"></th><th>PRODUKTI</th><th class="n" style="width:17%">SASI / NJËSIA</th><th class="n" style="width:12%">CMIM/${curName()}</th><th class="n" style="width:13%">TOTAL/${curName()}</th></tr></thead><tbody>
-      ${r.lines.map((l,li)=>`<tr><td><input type="checkbox" data-pc="${ri}-${li}" ${l.ok?'checked':''}></td><td><input class="w" data-pl="${ri}-${li}" data-k="prod" value="${esc(l.prod)}"></td><td class="n"><div class="qu"><input class="n" data-pl="${ri}-${li}" data-k="qty" value="${l.qty}">${umSel(`data-pu="${ri}-${li}"`,l.um)}</div></td><td class="n"><input class="n" data-pl="${ri}-${li}" data-k="price" value="${l.price}"></td><td class="n">${fmt(toN(l.qty)*toN(l.price))}</td></tr>`).join('')}
+      <table class="a4t ed"><thead><tr class="hl"><th style="width:3%"></th><th style="width:13%">KODI</th><th>PËRSHKRIMI</th><th style="width:10%">FORMATI</th><th class="n" style="width:16%">SASI / NJËSIA</th><th class="n" style="width:10%">CMIM/${curName()}</th><th class="n" style="width:11%">TOTAL/${curName()}</th></tr></thead><tbody>
+      ${r.lines.map((l,li)=>`<tr><td><input type="checkbox" data-pc="${ri}-${li}" ${l.ok?'checked':''}></td><td><input class="w" data-pl="${ri}-${li}" data-k="kod" value="${esc(l.kod||'')}"></td><td><input class="w" data-pl="${ri}-${li}" data-k="desc" value="${esc(l.desc!=null?l.desc:l.prod)}"></td><td><input class="w" data-pl="${ri}-${li}" data-k="fmt" value="${esc(l.fmt||'')}"></td><td class="n"><div class="qu"><input class="n" data-pl="${ri}-${li}" data-k="qty" value="${l.qty}">${umSel(`data-pu="${ri}-${li}"`,l.um)}</div></td><td class="n"><input class="n" data-pl="${ri}-${li}" data-k="price" value="${l.price}"></td><td class="n">${fmt(toN(l.qty)*toN(l.price))}</td></tr>`).join('')}
       </tbody></table>
       ${r.adj?`<label class="row" style="gap:6px;margin:6px 0"><input type="checkbox" data-pj="${ri}" ${r.applyAdj?'checked':''}> Apliko te çmimet ${r.adj>0?'zbritjen':'shtesën'} e faturës ${fmt(Math.abs(r.adj),2)}%${r.total?' (totali i paguar '+fmt(r.total)+')':''}. <span class="mut">Deklarata doganore zakonisht përdor çmimet pa zbritjen e pagesës, prandaj nuk aplikohet vetë.</span></label>`:''}
-      <p>Të zgjedhura: <b>${fmt(sel)}</b>${f!==1?` · me rregullim: <b>${fmt(sel*f)}</b>`:''}${r.total?` · Totali i lexuar në faturë: <b>${fmt(r.total)}</b> <span style="color:${Math.abs(sel*f-r.total)<0.05?'var(--ok)':'var(--warn)'}">${Math.abs(sel*f-r.total)<0.05?'✔ përputhet':'⚠ dif. '+fmt(sel*f-r.total)+(r.adj&&!r.applyAdj?' (zbritja e pagesës, shiko më lart)':' (kontrollo transport, zbritje ose rreshta të humbur)')}</span>`:''}</p>
+      <div class="vtot">VLERA TOTALE E FATURËS: <input class="n" data-pk="${ri}" data-k="total" value="${r.total!=null?r.total:''}" style="width:130px"> ${esc(S.monedha||'EUR')} <span class="mut">(e lexuar nga fatura, mund ta ndryshosh)</span></div>
+      <p>Shuma e artikujve të zgjedhur: <b>${fmt(sel)}</b>${f!==1?` · me rregullim: <b>${fmt(sel*f)}</b>`:''}${r.total?` · Vlera totale e faturës: <b>${fmt(r.total)}</b> <span style="color:${Math.abs(sel*f-r.total)<0.05?'var(--ok)':'var(--warn)'}">${Math.abs(sel*f-r.total)<0.05?'✔ përputhet':'⚠ dif. '+fmt(sel*f-r.total)+(r.adj&&!r.applyAdj?' (zbritja e pagesës, shiko më lart)':' (kontrollo transport, zbritje ose rreshta të humbur)')}</span>`:''}</p>
       <div class="row"><button class="btn" data-pa="${ri}">Shto te faturat</button><button class="btn sec" data-px="${ri}">Anulo</button></div></div>`;}).join('');
   el.querySelectorAll('[data-px]').forEach(b=>b.addEventListener('click',()=>{PEND.splice(b.dataset.px,1);renderPend();}));
   el.querySelectorAll('[data-ps]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.ps].supplier=i.value;}));
   el.querySelectorAll('[data-pn]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pn].nr=i.value;}));
   el.querySelectorAll('[data-pc]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pc.split('-');PEND[a].lines[b].ok=i.checked;renderPend();}));
-  el.querySelectorAll('[data-pl]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pl.split('-');const k=i.dataset.k;PEND[a].lines[b][k]=k==='prod'?i.value:toN(i.value);renderPend();}));
+  el.querySelectorAll('[data-pk]').forEach(i=>i.addEventListener('change',()=>{const r=PEND[i.dataset.pk];const k=i.dataset.k;r[k]=k==='total'?(i.value===''?null:toN(i.value)):i.value;if(k==='total')renderPend();}));
+  el.querySelectorAll('[data-pl]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pl.split('-');const k=i.dataset.k;PEND[a].lines[b][k]=['prod','kod','desc','fmt'].includes(k)?i.value:toN(i.value);renderPend();}));
   el.querySelectorAll('[data-pu]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pu.split('-');PEND[a].lines[b].um=i.value;}));
   el.querySelectorAll('[data-pj]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pj].applyAdj=i.checked;renderPend();}));
   const addOne=r=>{const name=r.supplier||('FATURË '+(r.nr||r.file));let g=S.groups.find(x=>same(x.name,name));
     if(!g){g={name,inv:'',lines:[]};S.groups.push(g);}
     g.lines=g.lines.filter(l=>!isEmpty(l));const f=r.applyAdj&&r.adj?(1-r.adj/100):1;
-    g.lines.push(...r.lines.filter(l=>l.ok).map(l=>({prod:l.prod,qty:toN(l.qty),price:+(toN(l.price)*f).toFixed(4),um:l.um||'M2'})));
-    if(r.nr)g.inv=g.inv?(String(g.inv).includes(r.nr)?g.inv:g.inv+', '+r.nr):r.nr;return name;};
+    const pn=l=>l.desc!=null?[l.kod,l.desc,l.fmt].filter(x=>String(x||'').trim()).join(' '):l.prod;
+    g.lines.push(...r.lines.filter(l=>l.ok).map(l=>({prod:pn(l),qty:toN(l.qty),price:+(toN(l.price)*f).toFixed(4),um:l.um||'M2'})));
+    if(r.nr)g.inv=g.inv?(String(g.inv).includes(r.nr)?g.inv:g.inv+', '+r.nr):r.nr;
+    if(r.vat&&!g.vat)g.vat=r.vat;if(r.adresa&&!g.adresa)g.adresa=r.adresa;
+    g.fat=(g.fat||[]).filter(x=>x.nr!==r.nr).concat([{nr:r.nr||'',data:r.data||'',total:r.total!=null?toN(r.total):null}]);return name;};
   el.querySelectorAll('[data-pa]').forEach(b=>b.addEventListener('click',()=>{const name=addOne(PEND[b.dataset.pa]);
     PEND.splice(b.dataset.pa,1);save();renderPend();renderFat();
     $('fatMsg').innerHTML=`<div class="msg o">Fatura u shtua te "${esc(name)}". Rreshtat mund t'i ndryshosh më poshtë, ruhen vetë.</div>`;}));

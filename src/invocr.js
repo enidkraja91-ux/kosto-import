@@ -54,7 +54,8 @@ function ocrLineItem(line) {
   um = pick(near) || pick(toks);
   // emri i produktit: fjalët para sasisë, pa kode porosie, njësi dhe numra të vegjël në fund
   let nm = toks.slice(0, qi);
-  while (nm.length && (/^\d{4,}$/.test(nm[0]) || /^\d{1,2}$/.test(nm[0]) || /^[^\w]+$/.test(nm[0]))) nm.shift();
+  const codeLike = t => t && /\d/.test(t) && /[A-Z\/.]/i.test(t) && !/^\d{2,4}[xX×]\d{2,4}$/.test(t);
+  while (nm.length && ((/^\d{4,}$/.test(nm[0]) && codeLike(nm[1])) || /^\d{1,2}$/.test(nm[0]) || /^[^\w]+$/.test(nm[0]))) nm.shift();
   const junkEnd = t => { const c = t.replace(/[^\wÀ-ž²]/g, ''); return !c || /^\d+([.,]\d+)?$/.test(c) || UM_RE.M2.test(c) || UM_RE.KG.test(c) || UM_RE.COPE.test(c) || c.length <= 3 || /^[A-Z]{1,3}\d{1,3}[A-Z]?$/i.test(c) || /^[=\/*.\-]+$/.test(t); };
   while (nm.length && junkEnd(nm[nm.length - 1])) nm.pop();
   return { prod: nm.join(' ').trim(), qty: +best.q.toFixed(3), price: +best.p.toFixed(4), total: +best.a.toFixed(2), disc: best.disc, um: um || 'M2' };
@@ -90,6 +91,35 @@ function ocrInvNr(text) {
   for (const re of res) { const m = t.match(re); if (m) return m[1].replace(/\s+/g, ' ').trim(); }
   return '';
 }
+
+// detajet e furnitorit: P.IVA/VAT dhe adresa
+function ocrVat(text) {
+  const t = String(text).replace(/[|]/g, ' '); const cnt = {};
+  const re = /(?:P\.?\s?I\.?\s?V\.?\s?A|PIVA|Partita\s*Iva|VAT(?:\s*(?:nr|number|code|no))?|C\.\s?F\.|Cod(?:ice)?\.?\s*Fisc(?:ale)?|CEE)[^\n\d]{0,40}?((?:IT\s?)?\d{11})\b/gi;
+  let m; while ((m = re.exec(t))) { const v = m[1].replace(/\D/g, ''); cnt[v] = (cnt[v] || 0) + 1; }
+  const k = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  return k.length ? 'IT' + k[0] : '';
+}
+function ocrAddress(text) {
+  const L = String(text).split('\n').flatMap(l => l.split(/\s{3,}|\|/)).map(l => ocrNorm(l));
+  let first = '';
+  for (const l of L) {
+    const m = l.match(/\b(?:Via|Viale|Strada|Piazza|Str\.)\s[^\n]{3,90}/i); if (!m) continue;
+    let a = m[0].replace(/\s+-\s+(?:Italy|ITALIA)$/i, '').replace(/[\s\-–.]+$/, '').trim();
+    if (/\b\d{5}\b/.test(a)) return a.slice(0, 90);
+    if (!first) first = a.slice(0, 90);
+  }
+  return first;
+}
+// ndan emrin e artikullit: kodi, përshkrimi, formati
+function splitProd(prod) {
+  let t = String(prod || '').trim().split(/\s+/).filter(Boolean);
+  let kod = '', fmt = '';
+  if (t.length > 1 && /\d/.test(t[0]) && (/[A-Z]/i.test(t[0]) || /[\/.]/.test(t[0]) || t[0].length >= 5) && !/^\d{2,4}[xX×]\d{2,4}/.test(t[0])) kod = t.shift();
+  const fi = t.findIndex(x => /^R?\d{2,4}(?:[.,]\d)?[xX×*]\d{2,4}(?:[.,]\d)?(?:[xX×]\d+)?$/i.test(x.replace(/[^\w.,×*]/g, '')));
+  if (fi >= 0) { fmt = t[fi].replace(/^R/i, '').replace(/[^\dxX×.,]/g, '').replace(/[×*]/g, 'X').toUpperCase(); t = t.filter((x, i) => i !== fi && x.replace(/^R/i, '').toUpperCase() !== t[fi].replace(/^R/i, '').toUpperCase()); }
+  return { kod, desc: t.join(' ').replace(/(\s+\.+){2,}.*$/, '').replace(/[\s.]+$/, m => m.includes('.') && m.trim().length > 1 ? '' : m).trim(), fmt };
+}
 function ocrSimilar(a, b) { a = String(a).replace(/\s/g, ''); b = String(b).replace(/\s/g, ''); if (a === b) return true; if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d <= 1; }
 function ocrDate(text) { const m = String(text).match(/\b(\d{1,2})[\/.](\d{1,2})[\/.](20\d{2}|\d{2})\b/); return m ? m[0] : ''; }
 function ocrDiscount(text) {
@@ -124,9 +154,11 @@ function parseOcrInvoices(pages, exporters) {
       it.ok = true; it.page = pg.page; lines.push(it);
     });
     const newDoc = !cur || (sup && cur.supplier && sup !== cur.supplier) || (nr && cur.nr && !ocrSimilar(nr, cur.nr)) || (sup && !cur.supplier && cur.lines.length);
-    if (newDoc) { cur = { supplier: sup, nr, data: ocrDate(text), lines: [], pages: [], disc: 0, totals: [], ocr: true }; invs.push(cur); }
+    if (newDoc) { cur = { supplier: sup, nr, data: ocrDate(text), lines: [], pages: [], disc: 0, totals: [], ocr: true, vat: '', adresa: '' }; invs.push(cur); }
     if (!cur.supplier && sup) cur.supplier = sup;
     if (!cur.nr && nr) cur.nr = nr;
+    if (!cur.vat) cur.vat = ocrVat(text);
+    if (!cur.adresa) cur.adresa = ocrAddress(text);
     cur.pages.push(pg.page); cur.lines.push(...lines);
     // shtesa energjie (p.sh. Flaviker): një rresht më vete, një herë për faturë
     const es = !cur.surch && text.match(/Energy[\s-]*Surcharge[^\n\d]{0,30}?(\d{1,3}(?:\.\d{3})*,\d{2})/i);
@@ -145,7 +177,8 @@ function parseOcrInvoices(pages, exporters) {
     // rregullimi: zbritje (+) ose shtesë (−) në % që i çon rreshtat te totali i faturës
     r.adj = r.total && Math.abs(r.total - sum) > 0.01 ? +((1 - r.total / sum) * 100).toFixed(4) : (r.total ? 0 : (r.disc || 0));
     delete r.totals; delete r.surch;
+    for (const l of r.lines) Object.assign(l, splitProd(l.prod));
   }
   return invs.filter(r => r.lines.length || r.supplier);
 }
-if (typeof module !== 'undefined') module.exports = { parseOcrInvoices, ocrLineItem, ocrSupplier, ocrInvNr };
+if (typeof module !== 'undefined') module.exports = { parseOcrInvoices, splitProd, ocrVat, ocrAddress, ocrLineItem, ocrSupplier, ocrInvNr };

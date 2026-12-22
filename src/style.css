@@ -186,3 +186,7 @@ a.btn{text-decoration:none;display:inline-block}
   body.hasovl .ovb{display:block;padding:0;overflow:visible}
   body.hasovl .ovp{width:100%;max-width:none;box-shadow:none;break-after:page;display:block}
 }
+.pbar{height:8px;background:#e5e7eb;border-radius:4px;margin-top:6px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.vtot{margin:10px 0 4px;font-size:1.08em;font-weight:700}
+.supd label{display:flex;gap:6px;align-items:center}

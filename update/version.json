@@ -1,7 +1,7 @@
 {
- "version": "1.1.0",
+ "version": "1.1.1",
  "file": "index.html",
- "sha256": "78bce8e61323413110307430e728735e3d17087e6bae8965f55539c32c34340e",
+ "sha256": "2e381be062d7982356730030f55f59a93e510f9f3ef33022e1e7ac81f801b470",
  "minShell": "1.0.0",
- "notes": "Lexim i faturave të skanuara, njësia M2/COPË, PDF-ja origjinale e deklaratës"
+ "notes": "Lexim më i shpejtë (disa faqe njëkohësisht); furnitori me P.IVA dhe adresë, artikujt me kod/përshkrim/format, vlera totale e faturës"
 }
