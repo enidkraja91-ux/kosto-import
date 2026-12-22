@@ -1,7 +1,7 @@
 {
- "version": "1.1.4",
+ "version": "1.1.5",
  "file": "index.html",
- "sha256": "934342ce756b4dec754f85217fef56c2ac8e32986f0a8c8d7c7754489357a4a3",
+ "sha256": "494659c34e86b56bd86ef3a3b80a5c15839dca4eb40b9a961f7bc92f6ddb6c99",
  "minShell": "1.0.0",
- "notes": "App-i hapet me rubrikat bosh; butoni 'Mbyll deklaratën'"
+ "notes": "Rregullime: njësia në Excel, mesazhe më të qarta, paralajmërim për faturat e pashtuara"
 }

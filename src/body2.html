@@ -127,7 +127,7 @@ async function renderReg(){
   let rows=list.map(r=>({key:r.key,...summary(Object.assign(blank(),r.data)),mt:r.mtime||(r.data&&r.data._mt)||0}));
   if(q)rows=rows.filter(r=>(r.nr+' '+r.data+' '+r.id).toLowerCase().includes(q));
   rows.sort((a,b)=>(pDate(b.data)-pDate(a.data))||(b.mt-a.mt));
-  if(!rows.length){el.innerHTML='<p class="mut">Nuk ka ende deklarata të regjistruara. Kliko "+ Deklaratë e re" dhe ngarko PDF-në e deklaratës.</p>';return;}
+  if(!rows.length){el.innerHTML=q&&list.length?'<p class="mut">Asnjë deklaratë nuk përputhet me kërkimin "'+esc(q)+'".</p>':'<p class="mut">Nuk ka ende deklarata të regjistruara. Kliko "+ Deklaratë e re" dhe ngarko PDF-në e deklaratës.</p>';return;}
   el.innerHTML=`<table class="a4t reg"><colgroup><col style="width:4%"><col style="width:11%"><col style="width:11%"><col style="width:16%"><col style="width:6%"><col style="width:10%"><col style="width:10%"><col style="width:32%"></colgroup>
    <thead><tr class="hl"><th>#</th><th>DATA E DEKLARATËS</th><th>NR. DEKLARATE</th><th>NR. I PLOTË</th><th class="n">FATURA</th><th class="n">TOTALI EURO</th><th>NDRYSHUAR</th><th></th></tr></thead><tbody>
    ${rows.map((r,i)=>`<tr class="${r.key===REGV?'cur':''}"><td>${i+1}</td><td><b>${esc(r.data||'—')}</b></td><td><b>${r.nr?'R '+esc(r.nr):'<span class="mut">pa deklaratë</span>'}</b></td><td>${esc(r.id)}</td><td class="n">${r.fat}</td><td class="n">${fmt(r.tot)}</td>
@@ -151,10 +151,10 @@ async function viewReg(k,print){const d=await REG.load(k);if(!d){alert('Nuk u gj
   $('rvP').onclick=()=>printAs('portrait');$('rvX').onclick=()=>{el.innerHTML='';REGV=null;renderReg();};$('rvE').onclick=()=>openKey(k,'tFat');if($('rvO'))$('rvO').onclick=()=>showOrig(k);
   renderReg();el.scrollIntoView({behavior:'smooth',block:'start'});
   if(print)setTimeout(()=>printAs('portrait'),300);}
-async function openKey(k,tab){$('regDoc').innerHTML='';REGV=null;await flushSave();const d=await REG.load(k);if(!d){alert('Nuk u gjet.');return;}S=Object.assign(blank(),d,{key:k});PEND=[];
+async function openKey(k,tab){if(k!==S.key&&!pendGuard())return;$('regDoc').innerHTML='';REGV=null;await flushSave();const d=await REG.load(k);if(!d){alert('Nuk u gjet.');return;}S=Object.assign(blank(),d,{key:k});PEND=[];
   try{localStorage.setItem('kosto_last',k);}catch(e){}$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab(tab||(S.decl?'tRap':'tDekl'));}
 function goTab(t){const b=document.querySelector(`#tabs [data-t="${t}"]`);if(b)b.click();}
-async function newDecl(){await flushSave();S=Object.assign(blank(),{key:newKey()});PEND=[];$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab('tDekl');}
+async function newDecl(){if(!pendGuard())return;await flushSave();S=Object.assign(blank(),{key:newKey()});PEND=[];$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab('tDekl');}
 $('regQ').addEventListener('input',renderReg);$('bNew2').addEventListener('click',newDecl);
 const blankLine=()=>({prod:'',qty:'',price:'',um:'M2'});
 const UMS=[['M2','M2'],['COPË','COPË'],['KG','KG']];
@@ -219,8 +219,10 @@ async function loadPdf(f){
     $('pdfMsg').innerHTML=`<div class="msg o">U lexua: ${esc(f.name)}. ${n?'U krijuan '+n+' faturat sipas eksportuesve te "Faturat".':''}${S.hasPdf?' PDF-ja origjinale u ruajt.':''}${inv.length?' Ka edhe '+inv.length+' faqe faturash, po i lexoj…':''}</div>`;
     renderAll();
     if(inv.length){const before=PEND.length;await readInvoicePages(A,inv,f.name,$('pdfMsg'));
-      const got=PEND.length-before;$('pdfMsg').innerHTML=`<div class="msg o">U lexua deklarata dhe ${got} fatura nga ${inv.length} faqet e tjera. Kontrolloji te "2. Faturat" dhe kliko "Shto".</div>`;
-      if(got){renderPend();goTab('tFat');}}
+      const nw=PEND.slice(before);const got=nw.filter(r=>!r.err&&r.lines.length).length;const er=nw.find(r=>r.err);
+      $('pdfMsg').innerHTML=got?`<div class="msg o">U lexua deklarata dhe ${got} fatura nga ${inv.length} faqet e tjera. Kontrolloji te "2. Faturat" dhe kliko "Shto".</div>`
+        :`<div class="msg w">U lexua deklarata. Faturat në ${inv.length} faqet e tjera nuk u lexuan${er?': '+(er.err.includes('<a ')?er.err:esc(er.err)):'. Plotësoji me dorë te "2. Faturat".'}</div>`;
+      if(nw.length){renderPend();if(got)goTab('tFat');}}
   }catch(err){console.error(err);$('pdfMsg').innerHTML='<div class="msg e">Gabim: '+esc(err.message)+'</div>';}
 }
 function declTaxes(){const D=S.decl;if(!D)return {duty:0,tvsh:0,stat:0};const t={duty:0,tvsh:0,stat:0};
@@ -324,7 +326,7 @@ $('fInv').addEventListener('change',async e=>{const fs=[...e.target.files];e.tar
 const pendNames=()=>[...new Set([...exporters(),...S.groups.map(g=>g.name)])];
 // lexon faqet e faturave: me tekst -> lexuesi i tekstit; të skanuara (foto) -> OCR
 async function readInvoicePages(A,idx,fname,msgEl){
-  const names=pendNames();
+  const names=pendNames();const key0=S.key;
   const tIdx=idx.filter(i=>A.kind[i]==='text'),sIdx=idx.filter(i=>A.kind[i]==='scan');
   if(tIdx.length){const r=parseInvoiceTokens(tIdx.map(i=>A.pages[i]),names);r.file=fname;r.lines.forEach(l=>{l.um=unitGuess(l.unit);Object.assign(l,splitProd(l.prod));});
     if(r.lines.length)PEND.push(r);else if(!sIdx.length)PEND.push({file:fname,lines:[]});}
@@ -339,6 +341,7 @@ async function readInvoicePages(A,idx,fname,msgEl){
   prog();
   await Promise.all(ws.map(async w=>{while(next<sIdx.length){const k=next++;const p=sIdx[k]+1;
     const c=await pageCanvas(A.doc,p);const r=await w.recognize(c);out[k]={page:p,text:r.data.text};c.width=c.height=0;done++;prog();}}));
+  if(S.key!==key0)return; // ndërkohë u hap një deklaratë tjetër
   const inv=parseOcrInvoices(out,names);
   if(!inv.length){PEND.push({file:fname,lines:[],ocrNone:true});return;}
   for(const r of inv){r.file=fname;r.applyAdj=false;PEND.push(r);}
@@ -546,7 +549,7 @@ function ahHtml(){const C=compute();let html='';
 /* ---------- Excel export ---------- */
 async function exportXlsx(){
   const C=compute();if(!C.lines.length){alert('Nuk ka rreshta fature.');return;}
-  const XL=C.XL;const wb=new ExcelJS.Workbook();const ws=wb.addWorksheet('Kosto');const D=S.decl,h=D?D.header:{};
+  const XL=C.XL;const wb=new ExcelJS.Workbook();const UMF=[];const ws=wb.addWorksheet('Kosto');const D=S.decl,h=D?D.header:{};
   const fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}});
   const HD=COLS.map(([k,t])=>colLabel(k,t));
   // paneli R/S si në Excel-in origjinal
@@ -568,7 +571,7 @@ async function exportXlsx(){
         F('N',`$S$1*${x('L')}/$S$13`);F('O',`(${x('L')}+${x('N')})*$S$17`);F('P',`$S$3*${x('L')}/$S$13`);}
       else{F('K',`${x('L')}+${x('N')}+${x('P')}+${x('O')}*$S$23`);
         F('N',`$S$1*${x('L')}/$S$13`);F('O',`$S$21*${x('L')}/$S$13`);F('P',`$S$3*${x('L')}/$S$13`);}
-      row.getCell('B').numFmt=`#,##0.00 "${umLbl(l.um)}"`;row.getCell('J').font={bold:true};r++;}
+      UMF.push([ws,'B'+r,`#,##0.00 "${umLbl(l.um)}"`]);row.getCell('J').font={bold:true};r++;}
     const sr=ws.getRow(r);for(const k of SUMC)sr.getCell(k).value={formula:`SUM(${k}${r0}:${k}${r-1})`};sr.font={bold:true};
     subs.push(r);r+=3;});
   ws.getCell('S5').value={formula:subs.map(x=>'B'+x).join('+')};ws.getCell('S9').value={formula:subs.map(x=>'O'+x).join('+')};ws.getCell('S11').value={formula:subs.map(x=>'D'+x).join('+')};
@@ -581,10 +584,11 @@ async function exportXlsx(){
   S.groups.forEach((g,gi)=>{const ls=C.lines.filter(l=>l.gi===gi);if(!ls.length)return;
     const hr=wa.getRow(ra);AHk.forEach((k,i)=>{const t=k==='A'?g.name+(g.inv?'  ('+g.inv+')':''):HD[COLS.findIndex(c=>c[0]===k)];hr.getCell(i+1).value=t;hr.getCell(i+1).font={bold:true,size:9};hr.getCell(i+1).fill=fill('FFDFE6F3');hr.getCell(i+1).alignment={wrapText:true,vertical:'middle'};});
     hr.height=28;ra+=2;rk+=2;const r0=ra;
-    for(let i=0;i<ls.length;i++){const row=wa.getRow(ra);AHk.forEach((k,ci)=>{const c=row.getCell(ci+1);c.value={formula:`Kosto!${k}${rk}`,result:k==='A'?ls[i].prod:ls[i][k]};c.font={size:9};if(k==='B')c.numFmt=`#,##0.00 "${umLbl(ls[i].um)}"`;});row.getCell('A').alignment={wrapText:true};ra++;rk++;}
+    for(let i=0;i<ls.length;i++){const row=wa.getRow(ra);AHk.forEach((k,ci)=>{const c=row.getCell(ci+1);c.value={formula:`Kosto!${k}${rk}`,result:k==='A'?ls[i].prod:ls[i][k]};c.font={size:9};if(k==='B')UMF.push([wa,c.address,`#,##0.00 "${umLbl(ls[i].um)}"`]);});row.getCell('A').alignment={wrapText:true};ra++;rk++;}
     const sr=wa.getRow(ra);sr.getCell('A').value='Totali';sr.getCell('B').value={formula:`SUM(B${r0}:B${ra-1})`};sr.getCell('D').value={formula:`SUM(D${r0}:D${ra-1})`};sr.font={bold:true,size:9};
     ra+=3;rk+=3;});
   wa.getColumn('A').width=30;'BCDEFGHI'.split('').forEach(k=>{wa.getColumn(k).width=10.5;wa.getColumn(k).numFmt='#,##0.00';});
+  UMF.forEach(([w,a,f])=>{w.getCell(a).numFmt=f;});
   wa.pageSetup={paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.3,right:0.3,top:0.4,bottom:0.4,header:0.2,footer:0.2}};
   if(D){const wd=wb.addWorksheet('Deklarata');const tx=C.tx;
     [['Nr. deklarate',h.id],['Referenca','R '+h.nr],['Data',h.data],['Marrësi',h.marresi],['NIPT',h.nipt],['Monedha',h.monedha],['Totali faturës (k.22)',h.totalFature],['Kursi (k.23)',h.kursi],['Transport deri në kufi (k.12)',h.detajeVlere],['Kushtet (k.20)',h.incoterm],['Deklaruesi',h.deklaruesi],['Vlera doganore',tx.stat],['Dogana + taksa',tx.duty],['TVSH importi',tx.tvsh],['Pagesa (kutia B)',(D.paid.rreshta||[]).join(' / ')],['Eksportuesit',(h.eksportuesit||[]).join(', ')]].forEach(x=>wd.addRow(x));
@@ -600,7 +604,8 @@ $('bOpen').addEventListener('click',()=>$('fProj').click());
 $('fProj').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await flushSave();S=Object.assign(blank(),JSON.parse(await f.text()));if(!S.key)S.key=newKey();save();renderAll();goTab('tDekl');}catch(err){alert('Skedar i pavlefshëm: '+err.message);}});
 $('bNew').addEventListener('click',newDecl);
 
-async function closeDecl(){await flushSave();S=Object.assign(blank(),{key:newKey()});PEND=[];DEL=null;$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab('tReg');}
+function pendGuard(){const n=PEND.filter(r=>!r.err&&r.lines.length).length;return !n||confirm(`Ke ${n} faturë${n>1?'a':''} të lexuar nga PDF që nuk i ke shtuar ende. Nëse vazhdon, ato humbasin (deklarata ruhet). Të vazhdoj?`);}
+async function closeDecl(){if(!pendGuard())return;await flushSave();S=Object.assign(blank(),{key:newKey()});PEND=[];DEL=null;$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab('tReg');}
 $('bClose').addEventListener('click',closeDecl);
 function renderAll(){renderReg();$('bClose').classList.toggle('hidden',!hasContent(S));const h=S.decl?S.decl.header:null;$('hdrInfo').textContent=h?`Deklarata R ${h.nr} · ${h.data} · kursi ${h.kursi}`:'';
   renderDecl();renderFat();renderRap();renderAH();}
