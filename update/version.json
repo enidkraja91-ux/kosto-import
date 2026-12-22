@@ -1,7 +1,7 @@
 {
- "version": "1.1.5",
+ "version": "1.2.0",
  "file": "index.html",
- "sha256": "494659c34e86b56bd86ef3a3b80a5c15839dca4eb40b9a961f7bc92f6ddb6c99",
+ "sha256": "7d79794b52957a0f41380ab70e16dd105492644b8553f8a8c74cc3308455a34b",
  "minShell": "1.0.0",
- "notes": "Rregullime: njësia në Excel, mesazhe më të qarta, paralajmërim për faturat e pashtuara"
+ "notes": "Fitimi për çdo faturë (30%/40%/tjetër), kujtesa e korrigjimeve sipas furnitorit, paralajmërim kur kostoja ndryshon mbi 5% + historiku, Përmbledhje mujore/vjetore."
 }

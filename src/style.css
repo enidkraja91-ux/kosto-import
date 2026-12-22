@@ -198,3 +198,12 @@ select.act{width:100%;padding:3px;font-size:.9em}
 .delp .mut{flex-basis:100%}
 label.pk{display:inline-block;margin-right:6px}
 td:has(> label.pk){display:flex;align-items:center}
+.mkrow{gap:14px;margin:-2px 0 8px;font-size:.95em}
+.mkrow label{display:flex;gap:6px;align-items:center}
+select.mk{padding:3px 5px}
+select.linv{font-size:.8em;padding:1px 2px;margin-right:4px;max-width:110px}
+td:has(> select.linv){display:flex;align-items:center}
+tr.sug td{background:#fffbeb;font-size:.92em;color:#92400e;padding:5px 10px}
+tr.sug .btn{margin-left:6px}
+tr.clk{cursor:pointer}tr.clk:hover td{background:#eef4ff}
+table.hist{margin-top:6px;background:#fff}
