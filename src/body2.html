@@ -211,6 +211,13 @@ const unitGuess=u=>{u=String(u||'').toUpperCase();return /^(M2|MQ|M²|SQM|MTQ)$/
 const isEmpty=l=>!l.prod&&!toN(l.qty)&&!toN(l.price);
 const exporters=()=>(S.decl&&S.decl.header.eksportuesit)||[];
 const same=(a,b)=>String(a).trim().toUpperCase()===String(b).trim().toUpperCase();
+// ndryshon emrin e eksportuesit kudo: te faturat, te deklarata (rubrika 1), te faturat në pritje, te rakordimi dhe te kujtesa
+function renameSup(old,nw){nw=String(nw||'').trim();if(!nw||nw===old)return false;
+  if(S.decl){const h=S.decl.header;const seen=[];h.eksportuesit=exporters().map(e=>same(e,old)?nw:e).filter(e=>!seen.some(x=>same(x,e))&&seen.push(e));}
+  S.groups.forEach(g=>{if(same(g.name,old))g.name=nw;});PEND.forEach(r=>{if(r.supplier&&same(r.supplier,old))r.supplier=nw;});
+  const a=nk(old)+'|',b=nk(nw)+'|';if(a!==b)Object.values(S.rak||{}).forEach(m=>Object.keys(m).forEach(k=>{if(k.startsWith(a)){m[b+k.slice(a.length)]=m[k];delete m[k];}}));
+  if(nk(old)!==nk(nw)&&MEM[nk(old)]){MEM[nk(nw)]=Object.assign({},MEM[nk(old)],MEM[nk(nw)]);memSave();}
+  return true;}
 function addExporterGroups(){let n=0;for(const name of exporters())if(!S.groups.some(g=>same(g.name,name))){S.groups.push({name,inv:'',lines:[blankLine(),blankLine(),blankLine()]});n++;}return n;}
 function ensureTrailing(){S.groups.forEach(g=>{if(!g.lines.length||!isEmpty(g.lines[g.lines.length-1]))g.lines.push(blankLine());});}
 
@@ -306,8 +313,8 @@ function renderDecl(){
     save();renderAll();}));
   el.querySelectorAll('input[data-h]').forEach(i=>i.addEventListener('change',()=>{const k=i.dataset.h;h[k]=i.type==='number'?toN(i.value):i.value;
     if(k==='kursi')S.kursi=h.kursi;if(k==='monedha')S.monedha=h.monedha;if(k==='detajeVlere'){const c=S.costs.find(c=>c.src==='k12');if(c)c.amount=h.detajeVlere;}save();renderAll();}));
-  el.querySelectorAll('[data-ex]').forEach(i=>i.addEventListener('change',()=>{const old=h.eksportuesit[i.dataset.ex];h.eksportuesit[i.dataset.ex]=i.value;
-    const g=S.groups.find(g=>same(g.name,old));if(g)g.name=i.value;else addExporterGroups();save();renderAll();}));
+  el.querySelectorAll('[data-ex]').forEach(i=>i.addEventListener('change',()=>{const old=h.eksportuesit[i.dataset.ex];
+    if(renameSup(old,i.value)){addExporterGroups();save();renderPend();}renderAll();}));
   el.querySelectorAll('[data-dex]').forEach(b=>b.addEventListener('click',()=>{h.eksportuesit.splice(b.dataset.dex,1);save();renderDecl();}));
   $('bAddEx').addEventListener('click',()=>{(h.eksportuesit=h.eksportuesit||[]).push('EKSPORTUES I RI');addExporterGroups();save();renderAll();});
 }
@@ -320,7 +327,7 @@ function renderFat(){
   if(!S.groups.length){el.innerHTML='<div class="card mut">Nuk ka fatura. Ngarko deklaratën (eksportuesit dalin vetë), shto një furnitor ose importo Excel/PDF.</div>';return;}
   let html='';
   S.groups.forEach((g,gi)=>{let tq=0,tv=0;
-    html+=`<div class="card"><div class="row" style="margin-bottom:8px"><input class="w" style="max-width:380px;font-weight:600" data-g="${gi}" data-f="name" value="${esc(g.name)}">
+    html+=`<div class="card"><div class="row" style="margin-bottom:8px"><label class="supn">Eksportuesi <input class="w" style="width:360px;font-weight:600" data-gn="${gi}" value="${esc(g.name)}" title="Kliko dhe shkruaj për ta ndryshuar emrin"></label>
       <input style="width:160px" placeholder="Nr. fature" data-g="${gi}" data-f="inv" value="${esc(g.inv||'')}">
       <span style="flex:1"></span><button class="btn del" data-dg="${gi}">Fshi faturën</button></div>
       <div class="row mkrow">${(invList(g).length?invList(g):['']).map(nr=>`<label>Fitimi${nr?' për faturën <b>'+esc(nr)+'</b>':''}: ${mkSel(`data-gmk="${gi}" data-nr="${esc(nr)}"`,g.mk&&g.mk[nr]!=null?g.mk[nr]:null)}</label>`).join('')}</div>
@@ -350,6 +357,7 @@ function renderFat(){
         const pos=i.type==='number'?null:i.selectionStart;const key=`[data-g="${i.dataset.g}"][data-l="${i.dataset.l}"][data-f="${i.dataset.f}"]`;
         renderFat();const n=document.querySelector(key);if(n){n.focus();if(pos!=null)n.setSelectionRange(pos,pos);}}});
     i.addEventListener('change',()=>{upd();updTotals();});});
+  el.querySelectorAll('[data-gn]').forEach(i=>i.addEventListener('change',()=>{if(renameSup(S.groups[i.dataset.gn].name,i.value)){save();renderPend();}renderAll();}));
   el.querySelectorAll('[data-dg]').forEach(b=>b.addEventListener('click',()=>{if(confirm('Fshi faturën "'+S.groups[b.dataset.dg].name+'"?')){const g=S.groups.splice(b.dataset.dg,1)[0];if(S.decl)S.decl.header.eksportuesit=exporters().filter(e=>!same(e,g.name));save();renderFat();}}));
   el.querySelectorAll('[data-dl]').forEach(b=>b.addEventListener('click',()=>{const [g,l]=b.dataset.dl.split('-').map(Number);const ln=S.groups[g].lines[l];
     if(!(toN(ln.qty)*toN(ln.price))||S.groups[g].lines.filter(x=>!isEmpty(x)).length<2){S.groups[g].lines.splice(l,1);DEL=null;save();renderFat();return;}
@@ -446,7 +454,7 @@ function renderPend(){const el=$('invPrev');PEND.forEach(r=>(r.lines||[]).forEac
     const spV=r.lines.filter(l=>l.act==='spread').reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
     const rc=r.lines.filter(l=>l.act==='art'&&l.rcv);const rcV=rc.reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
     return `<div class="card" style="border-color:#93b4ff"><h2>Faturë PDF: ${esc(r.file)}</h2><div class="row" style="margin-bottom:8px">
-      <label>Eksportuesi <select data-ps="${ri}"><option value="">— faturë e re —</option>${names.map(n=>`<option ${n===r.supplier?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Eksportuesi <select data-ps="${ri}"><option value="">— faturë e re —</option>${(r.supplier&&!names.some(n=>same(n,r.supplier))?[...names,r.supplier]:names).map(n=>`<option ${n===r.supplier?'selected':''}>${esc(n)}</option>`).join('')}</select></label><label>Emri <input data-pq="${ri}" value="${esc(r.supplier||'')}" placeholder="Shkruaj emrin" title="Ndrysho emrin e eksportuesit" style="width:260px;font-weight:600"></label>
       <label>Nr. fature <input data-pn="${ri}" value="${esc(r.nr||'')}" style="width:140px"></label><label>Data <input data-pk="${ri}" data-k="data" value="${esc(r.data||'')}" style="width:110px"></label><label>Fitimi ${mkSel(`data-pmk="${ri}"`,r.mk)}</label>${r.pages?`<span class="mut">faqet ${r.pages.join(', ')} (lexuar nga foto, kontrollo)</span>`:''}</div>
       <div class="row supd" style="margin-bottom:8px"><label>P.IVA / VAT <input data-pk="${ri}" data-k="vat" value="${esc(r.vat||'')}" style="width:150px"></label><label style="flex:1">Adresa <input class="w" data-pk="${ri}" data-k="adresa" value="${esc(r.adresa||'')}"></label>
       ${r.supplier?'':'<span class="tag" style="background:#fffaeb;color:#b54708">Eksportuesi nuk u njoh, zgjidhe</span>'}</div>
@@ -460,7 +468,13 @@ function renderPend(){const el=$('invPrev');PEND.forEach(r=>(r.lines||[]).forEac
       <p>Shuma e artikujve të zgjedhur: <b>${fmt(sel)}</b>${f!==1?` · me rregullim: <b>${fmt(sel*f)}</b>`:''}${r.total?` · Vlera totale e faturës: <b>${fmt(r.total)}</b> <span style="color:${Math.abs(sel*f-r.total)<0.05?'var(--ok)':'var(--warn)'}">${Math.abs(sel*f-r.total)<0.05?'✔ përputhet':'⚠ dif. '+fmt(sel*f-r.total)+(r.adj&&!r.applyAdj?' (zbritja e pagesës, shiko më lart)':' (kontrollo transport, zbritje ose rreshta të humbur)')}</span>`:''}</p>
       <div class="row"><button class="btn" data-pa="${ri}">Shto te faturat</button><button class="btn sec" data-px="${ri}">Anulo</button></div></div>`;}).join('');
   el.querySelectorAll('[data-px]').forEach(b=>b.addEventListener('click',()=>{PEND.splice(b.dataset.px,1);renderPend();}));
-  el.querySelectorAll('[data-ps]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.ps].supplier=i.value;}));
+  el.querySelectorAll('[data-ps]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.ps].supplier=i.value;renderPend();}));
+  el.querySelectorAll('[data-pq]').forEach(i=>i.addEventListener('change',()=>{const r=PEND[i.dataset.pq];const v=i.value.trim();if(!v){renderPend();return;}
+    const ex=names.find(n=>same(n,v));
+    if(ex&&!(r.supplier&&same(ex,r.supplier)))r.supplier=ex; // emër që ekziston: fatura kalon te ai eksportues
+    else if(r.supplier&&names.some(n=>same(n,r.supplier))){renameSup(r.supplier,v);save();renderAll();}
+    else r.supplier=v;
+    renderPend();}));
   el.querySelectorAll('[data-pn]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pn].nr=i.value;}));
   el.querySelectorAll('[data-pc]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pc.split('-');const l=PEND[a].lines[b];l.act=i.value;l.ok=i.value!=='drop';renderPend();}));
   el.querySelectorAll('[data-pr]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pr.split('-');PEND[a].lines[b].rcv=i.checked;renderPend();}));
