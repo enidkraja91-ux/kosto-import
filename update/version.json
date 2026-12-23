@@ -1,7 +1,7 @@
 {
- "version": "1.2.2",
+ "version": "1.2.3",
  "file": "index.html",
- "sha256": "a11c8df3e1619e97651928e5c65de3a3dafbb58469ef29696aaa26125ceb2975",
+ "sha256": "8280aa9b368535e68117e44e902924d8887e4e23113d13208907baed6e23b2cf",
  "minShell": "1.0.0",
- "notes": "Lexon edhe deklaratën doganore të skanuar (OCR) dhe faturat me shumë faqe (Del Conca)."
+ "notes": "Deklaratat e regjistruara grupohen sipas muajve (kliko muajin për ta hapur/mbyllur)."
 }

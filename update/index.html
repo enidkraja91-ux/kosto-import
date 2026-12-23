@@ -213,6 +213,9 @@ tr.sug td{background:#fffbeb;font-size:.92em;color:#92400e;padding:5px 10px}
 tr.sug .btn{margin-left:6px}
 tr.clk{cursor:pointer}tr.clk:hover td{background:#eef4ff}
 table.hist{margin-top:6px;background:#fff}
+tr.mgrp td{background:#e9eef7;cursor:pointer;font-size:1.05em;padding:9px 10px;border-top:2px solid #b8c4d8}
+tr.mgrp:hover td{background:#dde6f4}
+tr.mgrp .car{display:inline-block;width:1.1em;color:#2b4a8b}
 </style>
 </head>
 <body>
@@ -821,7 +824,7 @@ if (typeof module !== 'undefined') module.exports = { isOcrDecl, parseOcrDecl, p
 //# sourceMappingURL=tesseract.min.js.map</script>
 <script>
 "use strict";
-const APP_VERSION='1.2.2';
+const APP_VERSION='1.2.3';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(v,d=2)=>v==null||v===''||isNaN(v)?'':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -848,6 +851,8 @@ const pDate=d=>{const m=String(d||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);ret
 function summary(x){const h=x.decl?x.decl.header:{};const ls=(x.groups||[]).flatMap(g=>g.lines||[]).filter(l=>!isEmpty(l));
   return {id:h.id||'',nr:h.nr||'',data:h.data||'',eksp:(h.eksportuesit||[]).length,fat:(x.groups||[]).filter(g=>(g.lines||[]).some(l=>!isEmpty(l))).length,rreshta:ls.length,
     tot:ls.reduce((s,l)=>s+toN(l.qty)*toN(l.price),0),totDekl:h.totalFature||0,kursi:x.kursi||h.kursi||0,mon:x.monedha||'EUR',mt:x._mt||0,hasPdf:!!x.hasPdf};}
+let REGOPEN=null;
+const mLabel=gk=>gk==='0'?'Pa datë':['Janar','Shkurt','Mars','Prill','Maj','Qershor','Korrik','Gusht','Shtator','Tetor','Nëntor','Dhjetor'][+gk.slice(5)-1]+' '+gk.slice(0,4);
 async function renderReg(){
   const el=$('regView');let list=[];try{list=await REG.list();}catch(e){el.innerHTML='<div class="msg e">Gabim në leximin e regjistrit: '+esc(e.message)+'</div>';return;}
   const q=($('regQ').value||'').trim().toLowerCase();
@@ -855,12 +860,16 @@ async function renderReg(){
   let rows=list.map(r=>({key:r.key,...summary(Object.assign(blank(),r.data)),mt:r.mtime||(r.data&&r.data._mt)||0}));
   if(q)rows=rows.filter(r=>(r.nr+' '+r.data+' '+r.id).toLowerCase().includes(q));
   rows.sort((a,b)=>(pDate(b.data)-pDate(a.data))||(b.mt-a.mt));
+  const gm={};rows.forEach(r=>{const t=pDate(r.data);const d=t?new Date(t):null;const gk=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'0';(gm[gk]=gm[gk]||[]).push(r);});
+  const groups=Object.entries(gm).sort((a,b)=>b[0].localeCompare(a[0]));
+  if(!REGOPEN){REGOPEN=new Set(groups.length?[groups[0][0]]:[]);const cur=rows.find(r=>r.key===S.key||r.key===REGV);if(cur)groups.forEach(([gk,rs])=>{if(rs.includes(cur))REGOPEN.add(gk);});}
   if(!rows.length){el.innerHTML=q&&list.length?'<p class="mut">Asnjë deklaratë nuk përputhet me kërkimin "'+esc(q)+'".</p>':'<p class="mut">Nuk ka ende deklarata të regjistruara. Kliko "+ Deklaratë e re" dhe ngarko PDF-në e deklaratës.</p>';return;}
   el.innerHTML=`<table class="a4t reg"><colgroup><col style="width:4%"><col style="width:11%"><col style="width:11%"><col style="width:16%"><col style="width:6%"><col style="width:10%"><col style="width:10%"><col style="width:32%"></colgroup>
    <thead><tr class="hl"><th>#</th><th>DATA E DEKLARATËS</th><th>NR. DEKLARATE</th><th>NR. I PLOTË</th><th class="n">FATURA</th><th class="n">TOTALI EURO</th><th>NDRYSHUAR</th><th></th></tr></thead><tbody>
-   ${rows.map((r,i)=>`<tr class="${r.key===REGV?'cur':''}"><td>${i+1}</td><td><b>${esc(r.data||'—')}</b></td><td><b>${r.nr?'R '+esc(r.nr):'<span class="mut">pa deklaratë</span>'}</b></td><td>${esc(r.id)}</td><td class="n">${r.fat}</td><td class="n">${fmt(r.tot)}</td>
+   ${groups.map(([gk,rs])=>{const op=q||REGOPEN.has(gk);return `<tr class="mgrp" data-mg="${esc(gk)}"><td colspan="8"><span class="car">${op?'▾':'▸'}</span> <b>${esc(mLabel(gk))}</b> <span class="mut">· ${rs.length} deklarata · ${fmt(rs.reduce((a,r)=>a+(+r.tot||0),0))} EUR</span></td></tr>`+(op?rs.map((r,i)=>`<tr class="${r.key===REGV?'cur':''}"><td>${i+1}</td><td><b>${esc(r.data||'—')}</b></td><td><b>${r.nr?'R '+esc(r.nr):'<span class="mut">pa deklaratë</span>'}</b></td><td>${esc(r.id)}</td><td class="n">${r.fat}</td><td class="n">${fmt(r.tot)}</td>
    <td class="mut">${r.mt?(d=>[d.getDate(),d.getMonth()+1].map(x=>String(x).padStart(2,'0')).join('/')+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))(new Date(r.mt)):''}</td>
-   <td class="acts"><button class="btn sm" data-act="rap" data-k="${esc(r.key)}" title="Shiko raportin A4 (për PDF/printim)">Shiko (PDF)</button><button class="btn sm sec" data-act="orig" data-k="${esc(r.key)}" ${r.hasPdf&&ORIG_OK?'':'disabled'} title="${r.hasPdf?'Shiko PDF-në origjinale të deklaratës':ORIG_OK?'PDF-ja origjinale nuk është ruajtur (ngarkoje sërish te rubrika 1)':'Kërkon versionin e ri të app-it'}">Origjinali</button><button class="btn sm sec" data-act="print" data-k="${esc(r.key)}" title="Printo raportin A4">Printo</button><button class="btn sm sec" data-act="edit" data-k="${esc(r.key)}" title="Hap faturat për t'i modifikuar">Modifiko</button><button class="btn del" data-rdel="${esc(r.key)}" title="Fshi">✕</button></td></tr>`).join('')}</tbody></table>`;
+   <td class="acts"><button class="btn sm" data-act="rap" data-k="${esc(r.key)}" title="Shiko raportin A4 (për PDF/printim)">Shiko (PDF)</button><button class="btn sm sec" data-act="orig" data-k="${esc(r.key)}" ${r.hasPdf&&ORIG_OK?'':'disabled'} title="${r.hasPdf?'Shiko PDF-në origjinale të deklaratës':ORIG_OK?'PDF-ja origjinale nuk është ruajtur (ngarkoje sërish te rubrika 1)':'Kërkon versionin e ri të app-it'}">Origjinali</button><button class="btn sm sec" data-act="print" data-k="${esc(r.key)}" title="Printo raportin A4">Printo</button><button class="btn sm sec" data-act="edit" data-k="${esc(r.key)}" title="Hap faturat për t'i modifikuar">Modifiko</button><button class="btn del" data-rdel="${esc(r.key)}" title="Fshi">✕</button></td></tr>`).join(''):'');}).join('')}</tbody></table>`;
+  el.querySelectorAll('[data-mg]').forEach(tr=>tr.addEventListener('click',()=>{const g=tr.dataset.mg;if(REGOPEN.has(g))REGOPEN.delete(g);else REGOPEN.add(g);renderReg();}));
   el.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',async()=>{const k=b.dataset.k,a=b.dataset.act;
     if(a==='orig'){showOrig(k);return;}
     if(a==='edit'){await openKey(k,'tFat');return;}

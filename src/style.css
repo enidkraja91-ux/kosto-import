@@ -207,3 +207,6 @@ tr.sug td{background:#fffbeb;font-size:.92em;color:#92400e;padding:5px 10px}
 tr.sug .btn{margin-left:6px}
 tr.clk{cursor:pointer}tr.clk:hover td{background:#eef4ff}
 table.hist{margin-top:6px;background:#fff}
+tr.mgrp td{background:#e9eef7;cursor:pointer;font-size:1.05em;padding:9px 10px;border-top:2px solid #b8c4d8}
+tr.mgrp:hover td{background:#dde6f4}
+tr.mgrp .car{display:inline-block;width:1.1em;color:#2b4a8b}
