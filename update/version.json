@@ -1,7 +1,7 @@
 {
- "version": "1.2.3",
+ "version": "1.2.4",
  "file": "index.html",
- "sha256": "8280aa9b368535e68117e44e902924d8887e4e23113d13208907baed6e23b2cf",
+ "sha256": "dc6e21b450219996e3598c1afed16ea926e6d103883cba7b9f7d4b6149b1d848",
  "minShell": "1.0.0",
- "notes": "Deklaratat e regjistruara grupohen sipas muajve (kliko muajin për ta hapur/mbyllur)."
+ "notes": "Rakordimi me deklaratën: transporti, TVSH dhe taksat krahasohen me totalet e doganës; diferenca shpërndahet sipas faturave."
 }

@@ -249,7 +249,7 @@ async function loadPdf(f){
     D.file=f.name;
     try{const ex=(await REG.list()).find(r=>r.key!==S.key&&r.data&&r.data.decl&&r.data.decl.header.id&&r.data.decl.header.id===D.header.id);
       if(ex&&confirm('Deklarata '+D.header.id+' është e regjistruar. Ta hap atë (OK) apo të vazhdoj këtu si kopje (Anulo)?')){await openKey(ex.key);$('pdfMsg').innerHTML='';return;}}catch(e){}
-    S.decl=D;S.tvshDekl=null;
+    S.decl=D;S.tvshDekl=null;delete S.rak;
     if(D.header.kursi)S.kursi=D.header.kursi;if(D.header.monedha)S.monedha=D.header.monedha;
     const k12=S.costs.find(c=>c.src==='k12');if(k12)k12.amount=D.header.detajeVlere||0;
     S.costs=S.costs.filter(c=>c.src!=='kB');
@@ -259,7 +259,7 @@ async function loadPdf(f){
     if(ORIG_OK){try{await window.kosto.savePdf(S.key,bytes);S.hasPdf=true;}catch(e){console.error(e);}}
     save();
     const inv=A.kind.map((k,i)=>k!=='decl'&&!dPg.includes(i)?i:-1).filter(i=>i>=0);
-    const mMsg=manual?`<div class="msg w"><b>Deklarata doganore nuk u njoh</b> (PDF e skanuar ose jo e qartë). Plotëso kutitë me dorë te "1. Deklarata doganore"${S.hasPdf?' (me butonin "Shiko deklaratën origjinale" e ke PDF-në para syve)':''}. Tarifat e kutisë B shtoji te kostot P në "3. Raporti i kostos".</div>`:'';
+    const mMsg=manual?`<div class="msg w"><b>Deklarata doganore nuk u njoh</b> (PDF e skanuar ose jo e qartë). Plotëso kutitë me dorë te "1. Deklarata doganore"${S.hasPdf?' (me butonin "Shiko deklaratën origjinale" e ke PDF-në para syve)':''}.</div>`:'';
     if(manual){$('pdfMsg').innerHTML=mMsg;renderAll();goTab('tDecl');
       if(pre&&pre.length>1){const tx=A.kind.map((k,i)=>k==='text'?i:-1).filter(i=>i>=0);await readInvoicePages(A,tx.concat(pre.map(o=>o.page-1)),f.name,null,pre);const nw=PEND.filter(r=>!r.err&&r.lines.length).length;
         $('pdfMsg').innerHTML=mMsg+(nw?`<div class="msg o">U lexuan ${nw} fatura; i gjen te "2. Faturat" për kontroll.</div>`:'');renderPend();}
@@ -291,7 +291,7 @@ function renderDecl(){
   ${F('id','Nr. i deklaratës')}${F('nr','Referenca (R)')}${F('data','Data')}${F('nipt','NIPT i marrësit')}${F('marresi','Marrësi (k.8)')}
   ${F('monedha','Monedha (k.22)')}${F('totalFature','Totali i faturës (k.22)',1)}${F('kursi','Kursi i këmbimit (k.23)',1)}${F('detajeVlere','Transport deri në kufi, ALL (k.12)',1)}
   ${F('incoterm','Kushtet e lëvrimit (k.20)')}${F('deklaruesi','Deklaruesi')}</div>
-  ${M?`<div class="kv" style="margin-top:12px">${MF2('stat','Vlera statistikore (ALL, k.46)')}${MF2('duty','Dogana + taksa të tjera, pa TVSH (ALL, k.47)')}${MF2('tvsh','TVSH e importit (ALL, k.47)')}</div>`:`<div class="kv" style="margin-top:12px">
+  ${M?`<div class="kv" style="margin-top:12px">${MF2('stat','Vlera statistikore (ALL, k.46)')}${MF2('duty','Dogana + taksa të tjera, pa TVSH (ALL, k.47)')}${MF2('tvsh','TVSH e importit (ALL, k.47)')}<div><label>Tarifa doganore (ALL, kutia B)</label><input data-mt="kb" type="number" step="any" class="n" value="${esc(declB())}"></div></div>`:`<div class="kv" style="margin-top:12px">
    <div><label>Vlera doganore / statistikore (ALL)</label><b>${fmt(tx.stat,0)}</b></div>
    <div><label>Dogana + taksa të tjera (ALL)</label><b>${fmt(tx.duty,0)}</b></div>
    <div><label>TVSH e importit (ALL)</label><b>${fmt(tx.tvsh,0)}</b></div>
@@ -301,7 +301,9 @@ function renderDecl(){
   <table style="max-width:640px"><tbody>${(h.eksportuesit||[]).map((e,i)=>`<tr><td style="width:30px">${i+1}</td><td><input class="w" data-ex="${i}" value="${esc(e)}"></td><td><button class="btn del" data-dex="${i}">✕</button></td></tr>`).join('')}</tbody></table>
   <div class="row" style="margin-top:6px"><button class="btn sec" id="bAddEx">+ Shto eksportues</button><span class="mut">Çdo eksportues del vetë si faturë te "Faturat".</span></div></div>`;
   if($('bOrig'))$('bOrig').onclick=()=>showOrig(S.key);
-  el.querySelectorAll('input[data-mt]').forEach(i=>i.addEventListener('change',()=>{M[i.dataset.mt]=toN(i.value);save();renderAll();}));
+  el.querySelectorAll('input[data-mt]').forEach(i=>i.addEventListener('change',()=>{M[i.dataset.mt]=toN(i.value);
+    if(i.dataset.mt==='kb'){S.costs=S.costs.filter(c=>c.src!=='kB'&&!(!c.src&&/^Tarifë doganore/i.test(c.name||'')));if(M.kb)S.costs.splice(2,0,{name:'Tarifë doganore (kutia B)',amount:M.kb,col:'P',src:'kB'});}
+    save();renderAll();}));
   el.querySelectorAll('input[data-h]').forEach(i=>i.addEventListener('change',()=>{const k=i.dataset.h;h[k]=i.type==='number'?toN(i.value):i.value;
     if(k==='kursi')S.kursi=h.kursi;if(k==='monedha')S.monedha=h.monedha;if(k==='detajeVlere'){const c=S.costs.find(c=>c.src==='k12');if(c)c.amount=h.detajeVlere;}save();renderAll();}));
   el.querySelectorAll('[data-ex]').forEach(i=>i.addEventListener('change',()=>{const old=h.eksportuesit[i.dataset.ex];h.eksportuesit[i.dataset.ex]=i.value;
@@ -526,6 +528,17 @@ $('bTpl').addEventListener('click',async()=>{const wb=new ExcelJS.Workbook();con
   download(await wb.xlsx.writeBuffer(),'Shabllon_faturash.xlsx');});
 
 /* ---------- LLOGARITJA ---------- */
+const rakKey=(g,inv)=>nk(g.name)+'|'+nk(inv||'');
+// tarifat e kutisë B (pa totalin e pagesës, që është i fundit)
+function declB(){const D=S.decl;if(!D)return 0;if(D.manual&&D.manual.kb!=null)return toN(D.manual.kb);return ((D.paid&&D.paid.rreshta)||[]).slice(0,-1).reduce((a,v)=>a+toN(v),0);}
+// rakordimi: totali i doganës kundrejt totalit të kolonës
+function rakordim(C){if(!S.decl||!C.lines.length)return null;const sum=k=>C.lines.reduce((a,l)=>a+l[k],0);
+  const isB=c=>c.src==='kB'||(!c.src&&/^Tarifë doganore/i.test(c.name||''));
+  const ex=f=>S.costs.filter(f).reduce((a,c)=>a+toN(c.amount),0);
+  const row=(k,t,dek,extra)=>{const kol=sum(k);const dif=(Math.round((kol-extra-dek)*100)/100)||0;return {k,t,dek,extra,kol,dif,target:dek+extra,ok:Math.abs(dif)<1,man:!!(S.rak&&S.rak[k])};};
+  return [row('N','Transporti (kutia 12)',toN(S.decl.header.detajeVlere),ex(c=>c.col==='N'&&c.src!=='k12'&&!isB(c))),
+    row('O','TVSH (kutia 47)',C.tx.tvsh,0),
+    row('P','Taksa (kutia 47 + B)',C.tx.duty+declB(),ex(c=>c.col!=='N'&&c.src!=='k12'&&!isB(c)))];}
 function compute(){
   const W=[];const R=toN(S.kursi);if(!R)W.push(['e','Mungon kursi i këmbimit.']);
   const tx=declTaxes();const XL=S.metoda!=='vlere';
@@ -535,9 +548,12 @@ function compute(){
   const SL=lines.reduce((s,l)=>s+l.L,0),SD=lines.reduce((s,l)=>s+l.D,0),SQ=lines.reduce((s,l)=>s+l.B,0);
   const mk=toN(S.markup)/100,tv=toN(S.tvshShitje)/100,tb=toN(S.tvshBlerje||20)/100;
   const tvT=XL?null:(S.tvshDekl!=null?toN(S.tvshDekl):(S.decl?tx.tvsh:(SL+Ntot+Ptot)*tv));
-  for(const l of lines){l.M=R;l.E=l.C*R;
-    if(XL){l.N=SL?Ntot*l.L/SL:0;l.P=SL?Ptot*l.L/SL:0;l.O=(l.L+l.N)*tb;l.K=l.L+l.N+l.P+l.O;}
-    else{const sh=SL?l.L/SL:0;l.N=Ntot*sh;l.O=tvT*sh;l.P=Ptot*sh;l.K=l.L+l.N+l.P+(S.tvshNeKosto?l.O:0);}
+  const iL={};lines.forEach(l=>{l.rk=rakKey(S.groups[l.gi],l.inv);iL[l.rk]=(iL[l.rk]||0)+l.L;});
+  // shuma e vendosur me dorë për një faturë (rakordimi) zëvendëson formulën; brenda faturës ndahet sipas vlerës
+  const ov=(k,l,v)=>{const a=S.rak&&S.rak[k]?S.rak[k][l.rk]:null;return a!=null&&iL[l.rk]?toN(a)*l.L/iL[l.rk]:v;};
+  for(const l of lines){l.M=R;l.E=l.C*R;const sh=SL?l.L/SL:0;
+    l.N0=Ntot*sh;l.N=ov('N',l,l.N0);l.P0=Ptot*sh;l.P=ov('P',l,l.P0);l.O0=XL?(l.L+l.N)*tb:tvT*sh;l.O=ov('O',l,l.O0);
+    l.K=l.L+l.N+l.P+(XL||S.tvshNeKosto?l.O:0);
     l.J=l.B?l.K/l.B:0;l.F=l.J*l.mk/100;l.G=l.F+l.J;l.H=S.hMode==='paTvsh'?l.G/(1+tv):S.hMode==='meTvsh'?l.G*(1+tv):l.G-(l.G*0.25);l.I=l.G;}
   if(S.decl){const kt=S.decl.header.totalFature;if(kt&&Math.abs(SD-kt)>1)W.push(['w',`Totali i faturave ${fmt(SD)} ≠ deklarata k.22 ${fmt(kt)} (dif. ${fmt(SD-kt)})`]);else if(kt)W.push(['o',`Totali i faturave përputhet me deklaratën: ${fmt(SD)} ${S.monedha}`]);}
   const OT=lines.reduce((s,l)=>s+l.O,0);
@@ -553,6 +569,8 @@ const cell=(l,k)=>k==='A'?`<td class="a">${esc(l.prod)}</td>`:k==='I'?'<td class
 function renderRap(){
   const C=compute();
   $('rapChecks').innerHTML=C.W.map(([t,m])=>`<div class="msg ${t}">${t==='o'?'✔':'⚠'} ${esc(m)}</div>`).join('');
+  const RK=rakordim(C);if(RK){const bad=RK.filter(r=>!r.ok);$('rapChecks').innerHTML+=bad.length?`<div class="msg w">⚠ Nuk përputhen me deklaratën: ${bad.map(r=>`<b>${r.t}</b> (dif. ${fmt(r.dif)} lekë) <button class="btn sm noprint" data-rk2="${r.k}">Rakordo</button>`).join(' · ')}</div>`:'<div class="msg o">✔ Transporti, TVSH dhe taksat përputhen me deklaratën</div>';
+    $('rapChecks').querySelectorAll('[data-rk2]').forEach(b=>b.addEventListener('click',()=>showRak(b.dataset.rk2)));}
   let html='<table class="xl rap"><colgroup><col class="ca">'+COLS.slice(1).map(([k])=>`<col class="c${k}">`).join('')+'</colgroup><thead><tr>'+COLS.map(([k])=>`<th class="${k==='A'?'':'n'}">${k}</th>`).join('')+'</tr></thead><tbody>';
   S.groups.forEach((g,gi)=>{const ls=C.lines.filter(l=>l.gi===gi);if(!ls.length)return;
     html+='<tr class="gh">'+COLS.map(([k,t])=>`<td class="${k==='A'?'a':'n'}">${k==='A'?esc(g.name)+(g.inv?' <span class="colL">'+esc(g.inv)+'</span>':''):colLabel(k,t,ls)}</td>`).join('')+'</tr>';
@@ -590,6 +608,35 @@ async function showHist(pk){const rows=(await histIndex()).filter(x=>x.pk===pk).
    <div class="ovb" style="align-items:stretch"><div class="card" style="color:var(--fg,#111)"><table class="a4t"><thead><tr class="hl"><th>DATA</th><th>DEKLARATA</th><th>FURNITORI</th><th class="n">SASI</th><th class="n">CMIM/${curName()}</th><th class="n">CMIM KOSTO</th><th class="n">CMIM SHITJE</th></tr></thead><tbody>
    ${all.map(x=>`<tr><td>${esc(x.data)}</td><td>R ${esc(x.nr)}</td><td>${esc(x.sup)}</td><td class="n">${fmt(x.B)} <span class="umt">${umLbl(x.um)}</span></td><td class="n">${fmt(x.C)}</td><td class="n"><b>${fmt(x.J)}</b></td><td class="n">${fmt(x.G)}</td></tr>`).join('')}</tbody></table></div></div>`;
   document.body.appendChild(ov);ov.querySelector('#hX').onclick=()=>ov.remove();}
+function rakHtml(C){const R=rakordim(C);if(!R)return '';
+  return `<div class="rak"><h2>Rakordimi me deklaratën (lekë)</h2>${R.map(r=>`<div class="rakr ${r.ok?'ok':'bad'}"><div class="rakt"><b>${r.t}</b><span>${r.ok?'✔ përputhet':'⚠ nuk përputhet'}</span></div>
+   <div class="rakl"><span>Totali në deklaratë</span><b>${fmt(r.dek)}</b></div>${r.extra?`<div class="rakl"><span>+ Kosto shtuar nga ti</span><b>${fmt(r.extra)}</b></div>`:''}
+   <div class="rakl"><span>Totali i kolonës ${r.k}</span><b>${fmt(r.kol)}</b></div><div class="rakl"><span>Diferenca</span><b class="rakd">${fmt(r.dif)}</b></div>
+   ${r.ok&&r.dif?'<div class="mut">Diferencë nga rrumbullakimi i doganës.</div>':''}${r.man?'<div class="mut">Ndarja është vendosur me dorë.</div>':''}
+   ${!r.ok||r.man||r.dif?`<button class="btn ${r.ok?'sec':''} sm noprint" data-rak="${r.k}">${r.ok?'Ndrysho ndarjen':'Rakordo sipas faturave'}</button>`:''}</div>`).join('')}</div>`;}
+function showRak(k){const C=compute();const r=rakordim(C).find(x=>x.k===k);const c2=v=>Math.round(v*100)/100;const target=c2(r.target);
+  const m=new Map();C.lines.forEach(l=>{const o=m.get(l.rk)||{rk:l.rk,sup:S.groups[l.gi].name,inv:l.inv,L:0,f:0,v:0,on:true};o.L+=l.L;o.f+=l[k+'0'];o.v+=l[k];m.set(l.rk,o);});
+  const it=[...m.values()];it.forEach(o=>o.v=c2(o.v));const rest=()=>c2(target-it.reduce((a,o)=>a+o.v,0));
+  const kt=S.decl.header.totalFature;const miss=kt&&Math.abs(C.SD-kt)>1;
+  const exN=k==='O'?rakordim(C)[0].extra:0;
+  const ov=document.createElement('div');ov.className='ovl';document.body.appendChild(ov);
+  const draw=()=>{const d=rest();ov.innerHTML=`<div class="ovh"><b>Rakordo: ${esc(r.t)}</b><span style="flex:1"></span><button class="btn" id="rkX">Anulo</button></div>
+   <div class="ovb" style="align-items:stretch"><div class="card rakc">
+   ${miss?`<div class="msg w"><b>Kontrollo faturat më parë:</b> totali i faturave ${fmt(C.SD)} nuk është i njëjtë me kutinë 22 të deklaratës ${fmt(kt)}. Diferenca mund të vijë nga një faturë që mungon ose nga një çmim i gabuar.</div>`:''}
+   ${exN?`<div class="msg w">Kolona O llogaritet edhe mbi transportin që ke shtuar vetë (${fmt(exN)} lekë), i cili nuk është në TVSH-në e doganës.</div>`:''}
+   <p>Totali që duhet të dalë: <b>${fmt(target)}</b> lekë${r.extra?` (deklarata ${fmt(r.dek)} + kosto shtuar nga ti ${fmt(r.extra)})`:''}. Ndrysho shumën për çdo faturë, ose zgjidh faturat dhe shpërnda diferencën sipas vlerës së tyre.</p>
+   <table class="a4t"><thead><tr class="hl"><th>MERR DIFERENCË</th><th>FURNITORI</th><th>FATURA</th><th class="n">VLERA (LEKË)</th><th class="n">SIPAS FORMULËS</th><th class="n">SHUMA (LEKË)</th></tr></thead><tbody>
+   ${it.map((o,i)=>`<tr><td style="text-align:center"><input type="checkbox" data-ro="${i}" ${o.on?'checked':''}></td><td>${esc(o.sup)}</td><td>${esc(o.inv||'—')}</td><td class="n">${fmt(o.L)}</td><td class="n">${fmt(o.f)}</td><td class="n"><input class="n" type="number" step="any" data-rv="${i}" value="${o.v}"></td></tr>`).join('')}
+   <tr class="sub"><td></td><td>TOTALI</td><td></td><td class="n">${fmt(it.reduce((a,o)=>a+o.L,0))}</td><td class="n">${fmt(it.reduce((a,o)=>a+o.f,0))}</td><td class="n">${fmt(it.reduce((a,o)=>a+o.v,0))}</td></tr></tbody></table>
+   <div class="msg ${d?'w':'o'}">${d?`Mbetet për t'u ndarë: <b>${fmt(d)}</b> lekë`:'✔ Përputhet me zero diferencë'}</div>
+   <div class="row"><button class="btn sec" id="rkS" ${d&&it.some(o=>o.on)?'':'disabled'}>Shpërnda diferencën</button><button class="btn sec" id="rkF">Kthe te formula</button><span style="flex:1"></span><button class="btn" id="rkOk" ${d?'disabled':''}>Ruaj</button></div></div></div>`;
+   ov.querySelector('#rkX').onclick=()=>ov.remove();
+   ov.querySelectorAll('[data-ro]').forEach(e=>e.onchange=()=>{it[e.dataset.ro].on=e.checked;draw();});
+   ov.querySelectorAll('[data-rv]').forEach(e=>e.onchange=()=>{it[e.dataset.rv].v=c2(toN(e.value));draw();});
+   ov.querySelector('#rkS').onclick=()=>{const on=it.filter(o=>o.on);const T=on.reduce((a,o)=>a+o.L,0);const d0=rest();if(!T)return;on.forEach(o=>o.v=c2(o.v+d0*o.L/T));const big=on.reduce((a,o)=>o.L>a.L?o:a);big.v=c2(big.v+rest());draw();};
+   ov.querySelector('#rkF').onclick=()=>{if(S.rak){delete S.rak[k];if(!Object.keys(S.rak).length)delete S.rak;}ov.remove();save();renderAll();};
+   ov.querySelector('#rkOk').onclick=()=>{S.rak=S.rak||{};S.rak[k]=Object.fromEntries(it.map(o=>[o.rk,o.v]));ov.remove();save();renderAll();};};
+  draw();}
 function renderPanel(C){
   const p=$('panel');const XL=C.XL;
   p.innerHTML=`<div class="pgrid"><div><h2>Parametrat</h2><table><colgroup><col style="width:46%"><col></colgroup>
@@ -607,13 +654,14 @@ function renderPanel(C){
   <tr><td class="mut">Dogana/akciza nga deklarata</td><td>P</td><td class="n">${fmt(C.tx.duty,0)}</td><td></td></tr>
   </table><button class="btn ghost" id="bAddC">+ kosto</button></div>
   <div><h2>Përmbledhje</h2><table><colgroup><col style="width:58%"><col></colgroup>
-  <tr><td class="lab">TRANSPORTI (S1)</td><td class="n">${fmt(C.Ntot)}</td></tr>
-  <tr><td class="lab">TAKSA DOGANORE (S3)</td><td class="n">${fmt(C.Ptot)}</td></tr>
+  <tr><td class="lab">TRANSPORTI (S1)</td><td class="n">${fmt(S.rak&&S.rak.N?C.lines.reduce((a,l)=>a+l.N,0):C.Ntot)}</td></tr>
+  <tr><td class="lab">TAKSA DOGANORE (S3)</td><td class="n">${fmt(S.rak&&S.rak.P?C.lines.reduce((a,l)=>a+l.P,0):C.Ptot)}</td></tr>
   <tr><td class="lab">TOTAL SASI (S5)</td><td class="n">${fmt(C.SQ)}</td></tr>
   <tr><td class="lab">KURSI KËMBIMIT (S7)</td><td class="n">${fmt(toN(S.kursi),3)}</td></tr>
   <tr><td class="lab">TOTAL TVSH (S9)</td><td class="n">${fmt(C.OT)}</td></tr>
   <tr><td class="lab">TOTAL FATURA EUR (S11)</td><td class="n">${fmt(C.SD)}</td></tr>
-  <tr><td class="lab">TOTAL FATURA ALL (S13)</td><td class="n">${fmt(C.SD*toN(S.kursi))}</td></tr></table></div></div>`;
+  <tr><td class="lab">TOTAL FATURA ALL (S13)</td><td class="n">${fmt(C.SD*toN(S.kursi))}</td></tr></table>${rakHtml(C)}</div></div>`;
+  p.querySelectorAll('[data-rak]').forEach(b=>b.addEventListener('click',()=>showRak(b.dataset.rak)));
   const rr=()=>{save();renderRap();};
   $('pMet').onchange=e=>{S.metoda=e.target.value;rr();};
   $('pK').onchange=e=>{S.kursi=toN(e.target.value);rr();};$('pM').onchange=e=>{S.markup=toN(e.target.value);rr();};
@@ -665,6 +713,8 @@ async function exportXlsx(){
         F('N',`$S$1*${x('L')}/$S$13`);F('O',`(${x('L')}+${x('N')})*$S$17`);F('P',`$S$3*${x('L')}/$S$13`);}
       else{F('K',`${x('L')}+${x('N')}+${x('P')}+${x('O')}*$S$23`);
         F('N',`$S$1*${x('L')}/$S$13`);F('O',`$S$21*${x('L')}/$S$13`);F('P',`$S$3*${x('L')}/$S$13`);}
+      for(const k of ['N','O','P']){const a=S.rak&&S.rak[k]?S.rak[k][l.rk]:null;if(a==null)continue;const same=C.lines.filter(y=>y.rk===l.rk);
+        const den=same.every(y=>y.gi===gi)?'('+same.map(y=>'L'+(r0+ls.indexOf(y))).join('+')+')':same.reduce((t,y)=>t+y.L,0);F(k,`${toN(a)}*${x('L')}/${den}`);}
       UMF.push([ws,'B'+r,`#,##0.00 "${umLbl(l.um)}"`]);row.getCell('J').font={bold:true};r++;}
     const sr=ws.getRow(r);for(const k of SUMC)sr.getCell(k).value={formula:`SUM(${k}${r0}:${k}${r-1})`};sr.font={bold:true};
     subs.push(r);r+=3;});

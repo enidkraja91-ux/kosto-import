@@ -210,3 +210,12 @@ table.hist{margin-top:6px;background:#fff}
 tr.mgrp td{background:#e9eef7;cursor:pointer;font-size:1.05em;padding:9px 10px;border-top:2px solid #b8c4d8}
 tr.mgrp:hover td{background:#dde6f4}
 tr.mgrp .car{display:inline-block;width:1.1em;color:#2b4a8b}
+.rak{margin-top:16px}
+.rakr{border:1px solid #d5dbe6;border-left:4px solid #17803d;border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:13.5px}
+.rakr.bad{border-left-color:#b42318;background:#fff7f6}
+.rakt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.rakr.ok .rakt span{color:#17803d}.rakr.bad .rakt span,.rakr.bad .rakd{color:#b42318}
+.rakl{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.rakr .btn{margin-top:6px}
+.rakc{color:#111827;max-width:1100px;width:100%;margin:0 auto;box-sizing:border-box}
+.rakc input.n{width:150px}
