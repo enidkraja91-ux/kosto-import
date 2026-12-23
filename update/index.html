@@ -721,7 +721,7 @@ if (typeof module !== 'undefined') module.exports = { parseOcrInvoices, splitPro
 //# sourceMappingURL=tesseract.min.js.map</script>
 <script>
 "use strict";
-const APP_VERSION='1.2.0';
+const APP_VERSION='1.2.1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(v,d=2)=>v==null||v===''||isNaN(v)?'':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -852,7 +852,8 @@ async function loadPdf(f){
   $('pdfMsg').innerHTML='<div class="msg w">Duke lexuar…</div>';
   try{const bytes=new Uint8Array(await f.arrayBuffer());const A=await analyzePdf(bytes);
     const D=parseDeclTokens(A.pages.map((p,i)=>A.kind[i]==='decl'?p:[]));
-    if(!D.header.kursi&&!D.items.length)throw new Error('Nuk u lexua dot. A është PDF e deklaratës nga ASYCUDA (me tekst, jo e skanuar)?');
+    let manual=false;
+    if(!D.header.kursi&&!D.items.length){manual=true;Object.assign(D,manualDecl());}
     D.file=f.name;
     try{const ex=(await REG.list()).find(r=>r.key!==S.key&&r.data&&r.data.decl&&r.data.decl.header.id&&r.data.decl.header.id===D.header.id);
       if(ex&&confirm('Deklarata '+D.header.id+' është e regjistruar. Ta hap atë (OK) apo të vazhdoj këtu si kopje (Anulo)?')){await openKey(ex.key);$('pdfMsg').innerHTML='';return;}}catch(e){}
@@ -866,6 +867,11 @@ async function loadPdf(f){
     if(ORIG_OK){try{await window.kosto.savePdf(S.key,bytes);S.hasPdf=true;}catch(e){console.error(e);}}
     save();
     const inv=A.kind.map((k,i)=>k!=='decl'?i:-1).filter(i=>i>=0);
+    const mMsg=manual?`<div class="msg w"><b>Deklarata doganore nuk u njoh</b> (PDF e skanuar ose jo e qartë). Plotëso kutitë me dorë te "1. Deklarata doganore"${S.hasPdf?' (me butonin "Shiko deklaratën origjinale" e ke PDF-në para syve)':''}. Tarifat e kutisë B shtoji te kostot P në "3. Raporti i kostos".</div>`:'';
+    if(manual){$('pdfMsg').innerHTML=mMsg;renderAll();goTab('tDecl');
+      if(OCR_OK&&A.kind.length>1&&confirm('Deklarata nuk u njoh. A ka në këtë PDF edhe fatura të eksportuesve për t\'i lexuar (OK) apo jo (Anulo)?')){const all=A.kind.map((k,i)=>i);await readInvoicePages(A,all,f.name,$('pdfMsg'));const nw=PEND.filter(r=>!r.err&&r.lines.length).length;
+        $('pdfMsg').innerHTML=mMsg+(nw?`<div class="msg o">U lexuan ${nw} fatura; i gjen te "2. Faturat" për kontroll.</div>`:'');renderPend();}
+      return;}
     $('pdfMsg').innerHTML=`<div class="msg o">U lexua: ${esc(f.name)}. ${n?'U krijuan '+n+' faturat sipas eksportuesve te "Faturat".':''}${S.hasPdf?' PDF-ja origjinale u ruajt.':''}${inv.length?' Ka edhe '+inv.length+' faqe faturash, po i lexoj…':''}</div>`;
     renderAll();
     if(inv.length){const before=PEND.length;await readInvoicePages(A,inv,f.name,$('pdfMsg'));
@@ -875,31 +881,35 @@ async function loadPdf(f){
       if(nw.length){renderPend();if(got)goTab('tFat');}}
   }catch(err){console.error(err);$('pdfMsg').innerHTML='<div class="msg e">Gabim: '+esc(err.message)+'</div>';}
 }
-function declTaxes(){const D=S.decl;if(!D)return {duty:0,tvsh:0,stat:0};const t={duty:0,tvsh:0,stat:0};
+function manualDecl(){return {header:{id:'',nr:'',data:'',nipt:'',marresi:'',monedha:'EUR',totalFature:0,kursi:0,detajeVlere:0,incoterm:'',deklaruesi:'',eksportuesit:[]},items:[],totals:{},paid:{rreshta:[]},manual:{stat:0,duty:0,tvsh:0}};}
+function declTaxes(){const D=S.decl;if(!D)return {duty:0,tvsh:0,stat:0};if(D.manual)return {duty:toN(D.manual.duty),tvsh:toN(D.manual.tvsh),stat:toN(D.manual.stat)};const t={duty:0,tvsh:0,stat:0};
   const tot=Object.keys(D.totals||{}).length?D.totals:null;
   if(tot){for(const[k,v]of Object.entries(tot))if(k==='TVS')t.tvsh+=v;else t.duty+=v;}
   else for(const it of D.items)for(const x of it.taksa)if(x.kodi==='TVS')t.tvsh+=x.shuma;else t.duty+=x.shuma;
   t.stat=D.items.reduce((s,i)=>s+(i.vleraStat||0),0);return t;}
 function renderDecl(){
   const D=S.decl,el=$('declView');
-  if(!D){el.innerHTML='<div class="card mut">Nuk ka deklaratë. Mund të punosh edhe pa të: fut kursin dhe kostot te "Raporti i kostos".</div>';return;}
+  if(!D){el.innerHTML='<div class="card mut">Nuk ka deklaratë. Mund të punosh edhe pa të: fut kursin dhe kostot te "Raporti i kostos". <button class="btn sec sm" id="bManD">Plotëso deklaratën me dorë</button></div>';
+    $('bManD').onclick=()=>{S.decl=manualDecl();S.decl.file='me dorë';save();renderAll();};return;}
   const h=D.header,tx=declTaxes();
   const F=(k,l,t)=>`<div><label>${l}</label><input data-h="${k}" ${t?'type="number" step="any" class="n"':''} value="${esc(h[k]??'')}"></div>`;
   const paid=D.paid.rreshta||[];
-  el.innerHTML=`<div class="card"><h2>Të dhënat e deklaratës <span class="tag">${esc(D.file||'')}</span>${S.hasPdf&&ORIG_OK?` <button class="btn sec sm" id="bOrig">Shiko deklaratën origjinale (PDF)</button>`:''}</h2><div class="kv">
+  const M=D.manual;const MF2=(k,l)=>`<div><label>${l}</label><input data-mt="${k}" type="number" step="any" class="n" value="${esc(M[k]||'')}"></div>`;
+  el.innerHTML=`${M?'<div class="msg w">Deklaratë e plotësuar me dorë: fut vlerat nga kutitë e deklaratës. Taksat më poshtë janë të ndryshueshme.</div>':''}<div class="card"><h2>Të dhënat e deklaratës <span class="tag">${esc(D.file||'')}</span>${S.hasPdf&&ORIG_OK?` <button class="btn sec sm" id="bOrig">Shiko deklaratën origjinale (PDF)</button>`:''}</h2><div class="kv">
   ${F('id','Nr. i deklaratës')}${F('nr','Referenca (R)')}${F('data','Data')}${F('nipt','NIPT i marrësit')}${F('marresi','Marrësi (k.8)')}
   ${F('monedha','Monedha (k.22)')}${F('totalFature','Totali i faturës (k.22)',1)}${F('kursi','Kursi i këmbimit (k.23)',1)}${F('detajeVlere','Transport deri në kufi, ALL (k.12)',1)}
   ${F('incoterm','Kushtet e lëvrimit (k.20)')}${F('deklaruesi','Deklaruesi')}</div>
-  <div class="kv" style="margin-top:12px">
+  ${M?`<div class="kv" style="margin-top:12px">${MF2('stat','Vlera statistikore (ALL, k.46)')}${MF2('duty','Dogana + taksa të tjera, pa TVSH (ALL, k.47)')}${MF2('tvsh','TVSH e importit (ALL, k.47)')}</div>`:`<div class="kv" style="margin-top:12px">
    <div><label>Vlera doganore / statistikore (ALL)</label><b>${fmt(tx.stat,0)}</b></div>
    <div><label>Dogana + taksa të tjera (ALL)</label><b>${fmt(tx.duty,0)}</b></div>
    <div><label>TVSH e importit (ALL)</label><b>${fmt(tx.tvsh,0)}</b></div>
    <div><label>Pagesa (kutia B)</label><b>${paid.map(v=>fmt(v,0)).join(' · ')}</b> <span class="mut">${paid.length>1?'(i fundit = totali)':''}</span></div>
-  </div></div>
+  </div>`}</div>
   <div class="card"><h2>Eksportuesit (kutia 2)</h2>
   <table style="max-width:640px"><tbody>${(h.eksportuesit||[]).map((e,i)=>`<tr><td style="width:30px">${i+1}</td><td><input class="w" data-ex="${i}" value="${esc(e)}"></td><td><button class="btn del" data-dex="${i}">✕</button></td></tr>`).join('')}</tbody></table>
   <div class="row" style="margin-top:6px"><button class="btn sec" id="bAddEx">+ Shto eksportues</button><span class="mut">Çdo eksportues del vetë si faturë te "Faturat".</span></div></div>`;
   if($('bOrig'))$('bOrig').onclick=()=>showOrig(S.key);
+  el.querySelectorAll('input[data-mt]').forEach(i=>i.addEventListener('change',()=>{M[i.dataset.mt]=toN(i.value);save();renderAll();}));
   el.querySelectorAll('input[data-h]').forEach(i=>i.addEventListener('change',()=>{const k=i.dataset.h;h[k]=i.type==='number'?toN(i.value):i.value;
     if(k==='kursi')S.kursi=h.kursi;if(k==='monedha')S.monedha=h.monedha;if(k==='detajeVlere'){const c=S.costs.find(c=>c.src==='k12');if(c)c.amount=h.detajeVlere;}save();renderAll();}));
   el.querySelectorAll('[data-ex]').forEach(i=>i.addEventListener('change',()=>{const old=h.eksportuesit[i.dataset.ex];h.eksportuesit[i.dataset.ex]=i.value;
