@@ -233,8 +233,13 @@ async function loadPdf(f){
   $('pdfMsg').innerHTML='<div class="msg w">Duke lexuar…</div>';
   try{const bytes=new Uint8Array(await f.arrayBuffer());const A=await analyzePdf(bytes);
     const D=parseDeclTokens(A.pages.map((p,i)=>A.kind[i]==='decl'?p:[]));
-    let manual=false;
-    if(!D.header.kursi&&!D.items.length){manual=true;Object.assign(D,manualDecl());}
+    let manual=false,pre=null,dPg=[];const key0=S.key;
+    if(!D.header.kursi&&!D.items.length){
+      const sc=A.kind.map((k,i)=>k==='scan'?i:-1).filter(i=>i>=0);
+      if(OCR_OK&&sc.length){pre=await ocrPages(A,sc,$('pdfMsg'),'PDF-në e skanuar');if(S.key!==key0)return;
+        const dp=pre.filter(o=>isOcrDecl(o.text));
+        if(dp.length){const O=parseOcrDecl(dp);if(O.header.kursi||O.header.nr||O.manual.tvsh){Object.assign(D,O);dPg=dp.map(o=>o.page-1);pre=pre.filter(o=>!dp.includes(o));}}}
+      if(!dPg.length){manual=true;Object.assign(D,manualDecl());}}
     D.file=f.name;
     try{const ex=(await REG.list()).find(r=>r.key!==S.key&&r.data&&r.data.decl&&r.data.decl.header.id&&r.data.decl.header.id===D.header.id);
       if(ex&&confirm('Deklarata '+D.header.id+' është e regjistruar. Ta hap atë (OK) apo të vazhdoj këtu si kopje (Anulo)?')){await openKey(ex.key);$('pdfMsg').innerHTML='';return;}}catch(e){}
@@ -247,15 +252,15 @@ async function loadPdf(f){
     const n=addExporterGroups();
     if(ORIG_OK){try{await window.kosto.savePdf(S.key,bytes);S.hasPdf=true;}catch(e){console.error(e);}}
     save();
-    const inv=A.kind.map((k,i)=>k!=='decl'?i:-1).filter(i=>i>=0);
+    const inv=A.kind.map((k,i)=>k!=='decl'&&!dPg.includes(i)?i:-1).filter(i=>i>=0);
     const mMsg=manual?`<div class="msg w"><b>Deklarata doganore nuk u njoh</b> (PDF e skanuar ose jo e qartë). Plotëso kutitë me dorë te "1. Deklarata doganore"${S.hasPdf?' (me butonin "Shiko deklaratën origjinale" e ke PDF-në para syve)':''}. Tarifat e kutisë B shtoji te kostot P në "3. Raporti i kostos".</div>`:'';
     if(manual){$('pdfMsg').innerHTML=mMsg;renderAll();goTab('tDecl');
-      if(OCR_OK&&A.kind.length>1&&confirm('Deklarata nuk u njoh. A ka në këtë PDF edhe fatura të eksportuesve për t\'i lexuar (OK) apo jo (Anulo)?')){const all=A.kind.map((k,i)=>i);await readInvoicePages(A,all,f.name,$('pdfMsg'));const nw=PEND.filter(r=>!r.err&&r.lines.length).length;
+      if(pre&&pre.length>1){const tx=A.kind.map((k,i)=>k==='text'?i:-1).filter(i=>i>=0);await readInvoicePages(A,tx.concat(pre.map(o=>o.page-1)),f.name,null,pre);const nw=PEND.filter(r=>!r.err&&r.lines.length).length;
         $('pdfMsg').innerHTML=mMsg+(nw?`<div class="msg o">U lexuan ${nw} fatura; i gjen te "2. Faturat" për kontroll.</div>`:'');renderPend();}
       return;}
     $('pdfMsg').innerHTML=`<div class="msg o">U lexua: ${esc(f.name)}. ${n?'U krijuan '+n+' faturat sipas eksportuesve te "Faturat".':''}${S.hasPdf?' PDF-ja origjinale u ruajt.':''}${inv.length?' Ka edhe '+inv.length+' faqe faturash, po i lexoj…':''}</div>`;
     renderAll();
-    if(inv.length){const before=PEND.length;await readInvoicePages(A,inv,f.name,$('pdfMsg'));
+    if(inv.length){const before=PEND.length;await readInvoicePages(A,inv,f.name,$('pdfMsg'),pre);
       const nw=PEND.slice(before);const got=nw.filter(r=>!r.err&&r.lines.length).length;const er=nw.find(r=>r.err);
       $('pdfMsg').innerHTML=got?`<div class="msg o">U lexua deklarata dhe ${got} fatura nga ${inv.length} faqet e tjera. Kontrolloji te "2. Faturat" dhe kliko "Shto".</div>`
         :`<div class="msg w">U lexua deklarata. Faturat në ${inv.length} faqet e tjera nuk u lexuan${er?': '+(er.err.includes('<a ')?er.err:esc(er.err)):'. Plotësoji me dorë te "2. Faturat".'}</div>`;
@@ -275,8 +280,8 @@ function renderDecl(){
   const h=D.header,tx=declTaxes();
   const F=(k,l,t)=>`<div><label>${l}</label><input data-h="${k}" ${t?'type="number" step="any" class="n"':''} value="${esc(h[k]??'')}"></div>`;
   const paid=D.paid.rreshta||[];
-  const M=D.manual;const MF2=(k,l)=>`<div><label>${l}</label><input data-mt="${k}" type="number" step="any" class="n" value="${esc(M[k]||'')}"></div>`;
-  el.innerHTML=`${M?'<div class="msg w">Deklaratë e plotësuar me dorë: fut vlerat nga kutitë e deklaratës. Taksat më poshtë janë të ndryshueshme.</div>':''}<div class="card"><h2>Të dhënat e deklaratës <span class="tag">${esc(D.file||'')}</span>${S.hasPdf&&ORIG_OK?` <button class="btn sec sm" id="bOrig">Shiko deklaratën origjinale (PDF)</button>`:''}</h2><div class="kv">
+  const M=D.manual;const MF2=(k,l)=>`<div><label>${l}</label><input data-mt="${k}" type="number" step="any" class="n" value="${esc(M[k]??'')}"></div>`;
+  el.innerHTML=`${M?(D.ocr?`<div class="msg w"><b>Deklarata u lexua nga skanimi.</b> Kontrollo kutitë me origjinalin dhe korrigjoji nëse duhet; të gjitha janë të ndryshueshme.${(D.warnings||[]).length?' Kujdes: '+esc(D.warnings.join('; '))+'.':''}</div>`:'<div class="msg w">Deklaratë e plotësuar me dorë: fut vlerat nga kutitë e deklaratës. Taksat më poshtë janë të ndryshueshme.</div>'):''}<div class="card"><h2>Të dhënat e deklaratës <span class="tag">${esc(D.file||'')}</span>${S.hasPdf&&ORIG_OK?` <button class="btn sec sm" id="bOrig">Shiko deklaratën origjinale (PDF)</button>`:''}</h2><div class="kv">
   ${F('id','Nr. i deklaratës')}${F('nr','Referenca (R)')}${F('data','Data')}${F('nipt','NIPT i marrësit')}${F('marresi','Marrësi (k.8)')}
   ${F('monedha','Monedha (k.22)')}${F('totalFature','Totali i faturës (k.22)',1)}${F('kursi','Kursi i këmbimit (k.23)',1)}${F('detajeVlere','Transport deri në kufi, ALL (k.12)',1)}
   ${F('incoterm','Kushtet e lëvrimit (k.20)')}${F('deklaruesi','Deklaruesi')}</div>
@@ -370,27 +375,30 @@ $('fInv').addEventListener('change',async e=>{const fs=[...e.target.files];e.tar
   $('fatMsg').innerHTML='';renderPend();});
 const pendNames=()=>[...new Set([...exporters(),...S.groups.map(g=>g.name)])];
 // lexon faqet e faturave: me tekst -> lexuesi i tekstit; të skanuara (foto) -> OCR
-async function readInvoicePages(A,idx,fname,msgEl){
+async function readInvoicePages(A,idx,fname,msgEl,pre){
   const names=pendNames();const key0=S.key;
   const tIdx=idx.filter(i=>A.kind[i]==='text'),sIdx=idx.filter(i=>A.kind[i]==='scan');
   if(tIdx.length){const r=parseInvoiceTokens(tIdx.map(i=>A.pages[i]),names);r.file=fname;r.lines.forEach(l=>{l.um=unitGuess(l.unit);Object.assign(l,splitProd(l.prod));});
     if(r.lines.length)PEND.push(r);else if(!sIdx.length)PEND.push({file:fname,lines:[]});}
   if(!sIdx.length)return;
-  if(!OCR_OK){PEND.push({file:fname,lines:[],err:'Faturat në këtë PDF janë të skanuara (foto). Leximi i tyre kërkon versionin e ri të app-it: '+NEW_SETUP_TXT});return;}
-  const show=t=>{if(msgEl)msgEl.innerHTML=`<div class="msg w">${t}</div>`;};
-  const N=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1,sIdx.length));
-  show(`Duke përgatitur leximin e faturave të skanuara (${sIdx.length} faqe, ${N} njëkohësisht)…`);
-  const ws=await ocrPool(N);const out=new Array(sIdx.length);let next=0,done=0;const t0=Date.now();
-  const prog=()=>{const pc=Math.round(done*100/sIdx.length);const el=(Date.now()-t0)/1000;const rem=done?Math.round(el/done*(sIdx.length-done)):0;
-    show(`Duke lexuar faturat e skanuara: <b>${done} nga ${sIdx.length}</b> faqe${done?` · rreth ${rem>=60?Math.floor(rem/60)+' min '+(rem%60)+' sek':rem+' sek'} të mbetura`:''}<div class="pbar"><i style="width:${pc}%"></i></div>`);};
-  prog();
-  await Promise.all(ws.map(async w=>{while(next<sIdx.length){const k=next++;const p=sIdx[k]+1;
-    const c=await pageCanvas(A.doc,p);const r=await w.recognize(c);out[k]={page:p,text:r.data.text};c.width=c.height=0;done++;prog();}}));
+  if(!OCR_OK&&!pre){PEND.push({file:fname,lines:[],err:'Faturat në këtë PDF janë të skanuara (foto). Leximi i tyre kërkon versionin e ri të app-it: '+NEW_SETUP_TXT});return;}
+  const out=pre||await ocrPages(A,sIdx,msgEl,'faturat e skanuara');if(!out)return;
   if(S.key!==key0)return; // ndërkohë u hap një deklaratë tjetër
   const inv=parseOcrInvoices(out,names);
   if(!inv.length){PEND.push({file:fname,lines:[],ocrNone:true});return;}
   for(const r of inv){r.file=fname;r.applyAdj=false;PEND.push(r);}
 }
+async function ocrPages(A,sIdx,msgEl,what){
+  const show=t=>{if(msgEl)msgEl.innerHTML=`<div class="msg w">${t}</div>`;};
+  const N=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1,sIdx.length));
+  show(`Duke përgatitur leximin e faqeve të skanuara (${sIdx.length} faqe, ${N} njëkohësisht)…`);
+  const ws=await ocrPool(N);const out=new Array(sIdx.length);let next=0,done=0;const t0=Date.now();
+  const prog=()=>{const pc=Math.round(done*100/sIdx.length);const el=(Date.now()-t0)/1000;const rem=done?Math.round(el/done*(sIdx.length-done)):0;
+    show(`Duke lexuar ${what}: <b>${done} nga ${sIdx.length}</b> faqe${done?` · rreth ${rem>=60?Math.floor(rem/60)+' min '+(rem%60)+' sek':rem+' sek'} të mbetura`:''}<div class="pbar"><i style="width:${pc}%"></i></div>`);};
+  prog();
+  await Promise.all(ws.map(async w=>{while(next<sIdx.length){const k=next++;const p=sIdx[k]+1;
+    const c=await pageCanvas(A.doc,p);const r=await w.recognize(c);out[k]={page:p,text:r.data.text};c.width=c.height=0;done++;prog();}}));
+  window.__lastOcr=(window.__lastOcr||[]).concat(out);return out;}
 let OCRA=null;const OCRP=[];
 async function ocrPool(n){while(OCRP.length<n)OCRP.push(await ocrWorker());return OCRP.slice(0,n);}
 async function ocrWorker(){
