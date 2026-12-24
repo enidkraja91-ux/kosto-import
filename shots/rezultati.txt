@@ -1,0 +1,17 @@
+OK    Shkarkimi nga lidhja direkte (86 MB)
+OK    Instaluesi mbaroi pa gabim (kodi 0)
+OK    KostoImport.exe u instalua
+OK    Uninstall.exe u krijua
+OK    Ikona 'Kosto Importi' ne Desktop
+OK    Ikona ne menune Start
+OK    Ikona e Desktop-it hap KostoImport.exe (C:\Users\runneradmin\AppData\Local\Programs\KostoImport\KostoImport.exe)
+OK    Ikona ka figuren kosto.ico
+OK    Shfaqet te 'Apps & features' (Kosto Importi 1.1.0)
+OK    App-i u hap nga ikona e Desktop-it
+OK    Dritarja e app-it u shfaq ('Kosto Importi')
+OK    GitHub v1.2.7, app-i v1.2.7 - nuk ka perditesim te panevojshem
+OK    Fatura e skanuar u lexua (4 rreshta, sasi, njesi, cmim)
+OK    Perditesimi test 9.0.0 u shkarkua dhe u verifikua
+OK    Pas rihapjes app-i punon
+OK    Cinstalimi heq ikonen nga Desktop-i
+OK    Cinstalimi heq programin
