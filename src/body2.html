@@ -146,7 +146,7 @@ async function renderReg(){
    <thead><tr class="hl"><th>#</th><th>DATA E DEKLARATËS</th><th>NR. DEKLARATE</th><th>NR. I PLOTË</th><th class="n">FATURA</th><th class="n">TOTALI EURO</th><th>NDRYSHUAR</th><th></th></tr></thead><tbody>
    ${groups.map(([gk,rs])=>{const op=q||REGOPEN.has(gk);return `<tr class="mgrp" data-mg="${esc(gk)}"><td colspan="8"><span class="car">${op?'▾':'▸'}</span> <b>${esc(mLabel(gk))}</b> <span class="mut">· ${rs.length} deklarata · ${fmt(rs.reduce((a,r)=>a+(+r.tot||0),0))} EUR</span></td></tr>`+(op?rs.map((r,i)=>`<tr class="${r.key===REGV?'cur':''}"><td>${i+1}</td><td><b>${esc(r.data||'—')}</b></td><td><b>${r.nr?'R '+esc(r.nr):'<span class="mut">pa deklaratë</span>'}</b></td><td>${esc(r.id)}</td><td class="n">${r.fat}</td><td class="n">${fmt(r.tot)}</td>
    <td class="mut">${r.mt?(d=>[d.getDate(),d.getMonth()+1].map(x=>String(x).padStart(2,'0')).join('/')+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))(new Date(r.mt)):''}</td>
-   <td class="acts"><button class="btn sm" data-act="rap" data-k="${esc(r.key)}" title="Shiko raportin A4 (për PDF/printim)">Shiko (PDF)</button><button class="btn sm sec" data-act="orig" data-k="${esc(r.key)}" ${r.hasPdf&&ORIG_OK?'':'disabled'} title="${r.hasPdf?'Shiko PDF-në origjinale të deklaratës':ORIG_OK?'PDF-ja origjinale nuk është ruajtur (ngarkoje sërish te rubrika 1)':'Kërkon versionin e ri të app-it'}">Origjinali</button><button class="btn sm sec" data-act="print" data-k="${esc(r.key)}" title="Printo raportin A4">Printo</button><button class="btn sm sec" data-act="edit" data-k="${esc(r.key)}" title="Hap faturat për t'i modifikuar">Modifiko</button><button class="btn del" data-rdel="${esc(r.key)}" title="Fshi">✕</button></td></tr>`).join(''):'');}).join('')}</tbody></table>`;
+   <td class="acts"><button class="btn sm" data-act="rap" data-k="${esc(r.key)}" title="Shiko raportin e plotë të kostos">Shiko</button><button class="btn sm sec" data-act="orig" data-k="${esc(r.key)}" ${r.hasPdf&&ORIG_OK?'':'disabled'} title="${r.hasPdf?'Shiko PDF-në origjinale të deklaratës':ORIG_OK?'PDF-ja origjinale nuk është ruajtur (ngarkoje sërish te rubrika 1)':'Kërkon versionin e ri të app-it'}">Origjinali</button><button class="btn sm sec" data-act="print" data-k="${esc(r.key)}" title="Printo raportin A4">Printo</button><button class="btn sm sec" data-act="edit" data-k="${esc(r.key)}" title="Hap faturat për t'i modifikuar">Modifiko</button><button class="btn del" data-rdel="${esc(r.key)}" title="Fshi">✕</button></td></tr>`).join(''):'');}).join('')}</tbody></table>`;
   el.querySelectorAll('[data-mg]').forEach(tr=>tr.addEventListener('click',()=>{const g=tr.dataset.mg;if(REGOPEN.has(g))REGOPEN.delete(g);else REGOPEN.add(g);renderReg();}));
   el.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',async()=>{const k=b.dataset.k,a=b.dataset.act;
     if(a==='orig'){showOrig(k);return;}
@@ -158,11 +158,14 @@ async function renderReg(){
 // shikim vetëm për lexim brenda rubrikës "Deklaratat e regjistruara" (nuk ngarkohet te rubrikat 1–4)
 let REGV=null;
 async function viewReg(k,print){const d=await REG.load(k);if(!d){alert('Nuk u gjetën.');return;}
-  const keep=S;let html='',h=null;try{S=Object.assign(blank(),d,{key:k});h=S.decl?S.decl.header:null;html=ahHtml();}finally{S=keep;}
+  const keep=S;let html='',full='',h=null;try{S=Object.assign(blank(),d,{key:k});h=S.decl?S.decl.header:null;html=ahHtml();
+    if(!print){const C=compute();full=`<div class="noprint vfull"><div class="card" style="padding:6px"><div style="overflow-x:auto">${rapHtml(C)}</div></div>
+      <div class="card vsum"><div><h2>Përmbledhje</h2>${sumTbl(C)}</div><div><h2>Kostot (lekë)</h2><table>${S.costs.filter(c=>toN(c.amount)).map(c=>`<tr><td class="lab">${esc(c.name)}</td><td>${c.col==='N'||c.col==='O'?c.col:'P'}</td><td class="n">${fmt(toN(c.amount))}</td></tr>`).join('')}${C.tx.duty?`<tr><td class="lab">Dogana/akciza nga deklarata</td><td>P</td><td class="n">${fmt(C.tx.duty)}</td></tr>`:''}</table></div><div>${rakHtml(C,true)}</div></div></div>`;}
+    }finally{S=keep;}
   REGV=k;const el=$('regDoc');
-  el.innerHTML=`<div class="card noprint row" style="border-color:#93b4ff"><b>${h?'Deklarata R '+esc(h.nr)+' · '+esc(h.data):'Deklaratë pa numër'}</b><span class="mut">Raporti për printim (A4), vetëm për shikim</span><span style="flex:1"></span>
+  el.innerHTML=`<div class="card noprint row" style="border-color:#93b4ff"><b>${h?'Deklarata R '+esc(h.nr)+' · '+esc(h.data):'Deklaratë pa numër'}</b><span class="mut">${print?'Raporti për printim (A4)':'Raporti i plotë i kostos'}, vetëm për shikim</span><span style="flex:1"></span>
     <button class="btn" id="rvP">Printo / PDF</button>${d.hasPdf&&ORIG_OK?'<button class="btn sec" id="rvO">Origjinali</button>':''}<button class="btn sec" id="rvE">Modifiko</button><button class="btn ghost" id="rvX">Mbyll</button></div>
-    <div class="a4wrap">${html}</div>`;
+    ${full}<div class="a4wrap ${print?'':'ponly'}">${html}</div>`;
   $('rvP').onclick=()=>printAs('portrait');$('rvX').onclick=()=>{el.innerHTML='';REGV=null;renderReg();};$('rvE').onclick=()=>openKey(k,'tFat');if($('rvO'))$('rvO').onclick=()=>showOrig(k);
   renderReg();el.scrollIntoView({behavior:'smooth',block:'start'});
   if(print)setTimeout(()=>printAs('portrait'),300);}
@@ -581,11 +584,8 @@ const SUMC=['B','D','K','L','N','O','P'];
 const curName=()=>{const m=(S.monedha||'EUR').toUpperCase();return m==='EUR'?'EURO':m;};
 function colLabel(k,t,ls){if(k==='F'&&ls&&ls.length){const r=[...new Set(ls.map(l=>l.mk))];return r.length===1?fmt(r[0],0)+'% FITIM':'FITIM ('+r.map(x=>fmt(x,0)).join('/')+'%)';}if(k==='C')return 'CMIM/'+curName();if(k==='D')return 'TOTAL/'+curName();if(k==='F')return fmt(toN(S.markup),0)+'% FITIM';if(k==='H'&&S.hMode==='paTvsh')return 'CMIM SHITJE PA TVSH';if(k==='H'&&S.hMode==='meTvsh')return 'CMIM SHITJE ME TVSH';return t;}
 const cell=(l,k)=>k==='A'?`<td class="a">${esc(l.prod)}</td>`:k==='I'?'<td class="i"></td>':k==='B'?`<td class="n">${fmt(l.B)} <span class="umt">${umLbl(l.um)}</span></td>`:`<td class="n">${k==='J'?'<b>'+fmt(l[k])+'</b>':fmt(l[k],k==='M'?2:2)}</td>`;
-function renderRap(){
-  const C=compute();
-  $('rapChecks').innerHTML=C.W.map(([t,m])=>`<div class="msg ${t}">${t==='o'?'✔':'⚠'} ${esc(m)}</div>`).join('');
-  const RK=rakordim(C);if(RK){const bad=RK.filter(r=>!r.ok);$('rapChecks').innerHTML+=bad.length?`<div class="msg w">⚠ Nuk përputhen me deklaratën: ${bad.map(r=>`<b>${r.t}</b> (dif. ${fmt(r.dif)} lekë) <button class="btn sm noprint" data-rk2="${r.k}">Rakordo</button>`).join(' · ')}</div>`:'<div class="msg o">✔ Transporti, TVSH dhe taksat përputhen me deklaratën</div>';
-    $('rapChecks').querySelectorAll('[data-rk2]').forEach(b=>b.addEventListener('click',()=>showRak(b.dataset.rk2)));}
+// tabela A–P (rubrika 3 dhe shikimi te regjistri)
+function rapHtml(C){
   let html='<table class="xl rap"><colgroup><col class="ca">'+COLS.slice(1).map(([k])=>`<col class="c${k}">`).join('')+'</colgroup><thead><tr>'+COLS.map(([k])=>`<th class="${k==='A'?'':'n'}">${k}</th>`).join('')+'</tr></thead><tbody>';
   S.groups.forEach((g,gi)=>{const ls=C.lines.filter(l=>l.gi===gi);if(!ls.length)return;
     html+='<tr class="gh">'+COLS.map(([k,t])=>`<td class="${k==='A'?'a':'n'}">${k==='A'?esc(g.name)+(g.inv?' <span class="colL">'+esc(g.inv)+'</span>':''):colLabel(k,t,ls)}</td>`).join('')+'</tr>';
@@ -593,7 +593,13 @@ function renderRap(){
     html+='<tr class="sub">'+COLS.map(([k])=>k==='A'?'<td class="a">Totali</td>':`<td class="n">${SUMC.includes(k)?fmt(ls.reduce((s,l)=>s+l[k],0)):''}</td>`).join('')+'</tr>';});
   if(C.lines.length)html+='<tr class="tot">'+COLS.map(([k])=>k==='A'?'<td class="a">TOTALI</td>':`<td class="n">${SUMC.includes(k)?fmt(C.lines.reduce((s,l)=>s+l[k],0)):''}</td>`).join('')+'</tr>';
   else html+='<tr><td colspan="16" class="mut">Plotëso faturat te rubrika 2.</td></tr>';
-  $('rapView').innerHTML=html+'</tbody></table>';
+  return html+'</tbody></table>';}
+function renderRap(){
+  const C=compute();
+  $('rapChecks').innerHTML=C.W.map(([t,m])=>`<div class="msg ${t}">${t==='o'?'✔':'⚠'} ${esc(m)}</div>`).join('');
+  const RK=rakordim(C);if(RK){const bad=RK.filter(r=>!r.ok);$('rapChecks').innerHTML+=bad.length?`<div class="msg w">⚠ Nuk përputhen me deklaratën: ${bad.map(r=>`<b>${r.t}</b> (dif. ${fmt(r.dif)} lekë) <button class="btn sm noprint" data-rk2="${r.k}">Rakordo</button>`).join(' · ')}</div>`:'<div class="msg o">✔ Transporti, TVSH dhe taksat përputhen me deklaratën</div>';
+    $('rapChecks').querySelectorAll('[data-rk2]').forEach(b=>b.addEventListener('click',()=>showRak(b.dataset.rk2)));}
+  $('rapView').innerHTML=rapHtml(C);
   renderPanel(C);renderHist(C);
 }
 // ---- historiku i çmimeve ----
@@ -629,12 +635,20 @@ function addDif(k){const C=compute();const r=rakordim(C).find(x=>x.k===k);if(!r|
   const kt=S.decl.header.totalFature;if(kt&&Math.abs(C.SD-kt)>1&&!confirm('Totali i faturave '+fmt(C.SD)+' nuk është i njëjtë me kutinë 22 të deklaratës '+fmt(kt)+'. Mund të mungojë një faturë. Ta shtoj gjithsesi diferencën si kosto?'))return;
   let c=S.costs.find(x=>x.src==='dif'&&x.col===k);if(!c){c={name:DIFN[k],amount:0,col:k,src:'dif'};S.costs.push(c);}
   c.amount=Math.round((toN(c.amount)-r.dif)*100)/100;if(!c.amount)S.costs=S.costs.filter(x=>x!==c);save();renderAll();}
-function rakHtml(C){const R=rakordim(C);if(!R)return '';
+function sumTbl(C){return `<table><colgroup><col style="width:58%"><col></colgroup>
+  <tr><td class="lab">TRANSPORTI (S1)</td><td class="n">${fmt(S.rak&&S.rak.N?C.lines.reduce((a,l)=>a+l.N,0):C.Ntot)}</td></tr>
+  <tr><td class="lab">TAKSA DOGANORE (S3)</td><td class="n">${fmt(S.rak&&S.rak.P?C.lines.reduce((a,l)=>a+l.P,0):C.Ptot)}</td></tr>
+  <tr><td class="lab">TOTAL SASI (S5)</td><td class="n">${fmt(C.SQ)}</td></tr>
+  <tr><td class="lab">KURSI KËMBIMIT (S7)</td><td class="n">${fmt(toN(S.kursi),3)}</td></tr>
+  <tr><td class="lab">TOTAL TVSH (S9)</td><td class="n">${fmt(C.OT)}</td></tr>
+  <tr><td class="lab">TOTAL FATURA EUR (S11)</td><td class="n">${fmt(C.SD)}</td></tr>
+  <tr><td class="lab">TOTAL FATURA ALL (S13)</td><td class="n">${fmt(C.SD*toN(S.kursi))}</td></tr></table>`;}
+function rakHtml(C,ro){const R=rakordim(C);if(!R)return '';
   return `<div class="rak"><h2>Rakordimi me deklaratën (lekë)</h2>${R.map(r=>`<div class="rakr ${r.ok?'ok':'bad'}"><div class="rakt"><b>${r.t}</b><span>${r.ok?'✔ përputhet':'⚠ nuk përputhet'}</span></div>
    <div class="rakl"><span>Totali në deklaratë</span><b>${fmt(r.dek)}</b></div>${r.extra?`<div class="rakl"><span>+ Kosto shtuar nga ti</span><b>${fmt(r.extra)}</b></div>`:''}
    <div class="rakl"><span>Totali i kolonës ${r.k}</span><b>${fmt(r.kol)}</b></div><div class="rakl"><span>Diferenca</span><b class="rakd">${fmt(r.dif)}</b></div>
    ${r.ok&&r.dif?'<div class="mut">Diferencë nga rrumbullakimi i doganës.</div>':''}${r.man?'<div class="mut">Ndarja është vendosur me dorë.</div>':''}
-   ${!r.ok||r.man||r.dif?`<button class="btn ${r.ok?'sec':''} sm noprint" data-rak="${r.k}">${r.ok?'Ndrysho ndarjen':'Rakordo sipas faturave'}</button>`:''}${r.dif&&!r.man?` <button class="btn sec sm noprint" data-adif="${r.k}">Shto diferencën si kosto (${fmt(-r.dif)})</button>`:''}</div>`).join('')}</div>`;}
+   ${!ro&&(!r.ok||r.man||r.dif)?`<button class="btn ${r.ok?'sec':''} sm noprint" data-rak="${r.k}">${r.ok?'Ndrysho ndarjen':'Rakordo sipas faturave'}</button>`:''}${!ro&&r.dif&&!r.man?` <button class="btn sec sm noprint" data-adif="${r.k}">Shto diferencën si kosto (${fmt(-r.dif)})</button>`:''}</div>`).join('')}</div>`;}
 function showRak(k){const C=compute();const r=rakordim(C).find(x=>x.k===k);const c2=v=>Math.round(v*100)/100;const target=c2(r.target);
   const m=new Map();C.lines.forEach(l=>{const o=m.get(l.rk)||{rk:l.rk,sup:S.groups[l.gi].name,inv:l.inv,L:0,f:0,v:0,on:true};o.L+=l.L;o.f+=l[k+'0'];o.v+=l[k];m.set(l.rk,o);});
   const it=[...m.values()];it.forEach(o=>o.v=c2(o.v));const rest=()=>c2(target-it.reduce((a,o)=>a+o.v,0));
@@ -674,14 +688,7 @@ function renderPanel(C){
   ${S.costs.map((c,i)=>`<tr><td><input style="width:220px" data-c="${i}" data-k="name" value="${esc(c.name)}"></td><td>${c.src==='dif'?`<b>${c.col}</b>`:`<select data-c="${i}" data-k="col"><option value="N" ${c.col==='N'?'selected':''}>N</option><option value="P" ${c.col!=='N'?'selected':''}>P</option></select>`}</td><td><input class="n" type="number" step="any" data-c="${i}" data-k="amount" value="${esc(c.amount)}"></td><td><button class="btn del" data-dc="${i}">✕</button></td></tr>`).join('')}
   <tr><td class="mut">Dogana/akciza nga deklarata</td><td>P</td><td class="n">${fmt(C.tx.duty,0)}</td><td></td></tr>
   </table><button class="btn ghost" id="bAddC">+ kosto</button></div>
-  <div><h2>Përmbledhje</h2><table><colgroup><col style="width:58%"><col></colgroup>
-  <tr><td class="lab">TRANSPORTI (S1)</td><td class="n">${fmt(S.rak&&S.rak.N?C.lines.reduce((a,l)=>a+l.N,0):C.Ntot)}</td></tr>
-  <tr><td class="lab">TAKSA DOGANORE (S3)</td><td class="n">${fmt(S.rak&&S.rak.P?C.lines.reduce((a,l)=>a+l.P,0):C.Ptot)}</td></tr>
-  <tr><td class="lab">TOTAL SASI (S5)</td><td class="n">${fmt(C.SQ)}</td></tr>
-  <tr><td class="lab">KURSI KËMBIMIT (S7)</td><td class="n">${fmt(toN(S.kursi),3)}</td></tr>
-  <tr><td class="lab">TOTAL TVSH (S9)</td><td class="n">${fmt(C.OT)}</td></tr>
-  <tr><td class="lab">TOTAL FATURA EUR (S11)</td><td class="n">${fmt(C.SD)}</td></tr>
-  <tr><td class="lab">TOTAL FATURA ALL (S13)</td><td class="n">${fmt(C.SD*toN(S.kursi))}</td></tr></table>${rakHtml(C)}</div></div>`;
+  <div><h2>Përmbledhje</h2>${sumTbl(C)}${rakHtml(C)}</div></div>`;
   p.querySelectorAll('[data-rak]').forEach(b=>b.addEventListener('click',()=>showRak(b.dataset.rak)));
   p.querySelectorAll('[data-adif]').forEach(b=>b.addEventListener('click',()=>addDif(b.dataset.adif)));
   const rr=()=>{save();renderRap();};

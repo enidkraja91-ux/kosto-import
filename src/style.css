@@ -220,3 +220,10 @@ tr.mgrp .car{display:inline-block;width:1.1em;color:#2b4a8b}
 .rakc{color:#111827;max-width:1100px;width:100%;margin:0 auto;box-sizing:border-box}
 .rakc input.n{width:150px}
 .supn{display:flex;align-items:center;gap:8px}.supn input{flex:1}
+.ponly{display:none}
+@media print{.ponly{display:block}}
+@media screen{#tReg:has(.vfull){max-width:none}}
+.vsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+.vsum table{width:100%}.vsum td{padding:5px 6px;border-bottom:1px solid #e3e6eb;font-size:14px}.vsum .lab{font-weight:600;color:#344054}
+.vsum .rak{margin-top:0}
+@media(max-width:1000px){.vsum{grid-template-columns:1fr}}

@@ -1,7 +1,7 @@
 {
- "version": "1.2.6",
+ "version": "1.2.7",
  "file": "index.html",
- "sha256": "4d14d0cb821744f784cb5e2ff74dabd9afeefe9ecaa878c15c40a6f0ac9e5984",
+ "sha256": "cdb3165d50270db539348477840820dd239b0c6773ea6b92384083a244f67c5b",
  "minShell": "1.0.0",
- "notes": "Emri i eksportuesit ndryshohet te fatura dhe përditësohet kudo."
+ "notes": "Te \"Deklaratat e regjistruara\", butoni \"Shiko\" hap raportin e plotë të kostos. Printimi mbetet siç ishte."
 }
