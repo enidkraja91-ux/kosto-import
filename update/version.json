@@ -1,7 +1,7 @@
 {
- "version": "1.2.7",
+ "version": "1.2.8",
  "file": "index.html",
- "sha256": "cdb3165d50270db539348477840820dd239b0c6773ea6b92384083a244f67c5b",
+ "sha256": "197c92dd33fe1424b260a57f59fcdb4cd5a8cff0ac85e5da22ee0d63a118edef",
  "minShell": "1.0.0",
- "notes": "Te \"Deklaratat e regjistruara\", butoni \"Shiko\" hap raportin e plotë të kostos. Printimi mbetet siç ishte."
+ "notes": "Rregullon 21 gabime te faturat, leximi i PDF-ve, ruajtja dhe printimi i rubrikës 3. Printimi A4 mbetet siç ishte."
 }

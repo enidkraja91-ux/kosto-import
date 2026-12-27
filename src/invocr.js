@@ -180,7 +180,7 @@ function parseOcrInvoices(pages, exporters) {
     if (!cur.vat) cur.vat = ocrVat(text);
     if (!cur.adresa) cur.adresa = ocrAddress(text);
     cur.pages.push(pg.page); cur.lines.push(...lines);
-    // shtesa energjie (p.sh. Flaviker): një rresht më vete, një herë për faturë
+    // shtesa energjie: një rresht më vete, një herë për faturë
     const es = !cur.surch && text.match(/Energy[\s-]*Surcharge[^\n\d]{0,30}?(\d{1,3}(?:\.\d{3})*,\d{2})/i);
     if (es) { const v = ocrNum(es[1]); if (v) { cur.surch = true; cur.lines.push({ prod: 'Energy surcharge', qty: 1, price: v, total: v, disc: 0, um: 'COPË', ok: true, page: pg.page }); } }
     cur.disc = cur.disc || ocrDiscount(text);

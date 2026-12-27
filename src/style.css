@@ -227,3 +227,29 @@ tr.mgrp .car{display:inline-block;width:1.1em;color:#2b4a8b}
 .vsum table{width:100%}.vsum td{padding:5px 6px;border-bottom:1px solid #e3e6eb;font-size:14px}.vsum .lab{font-weight:600;color:#344054}
 .vsum .rak{margin-top:0}
 @media(max-width:1000px){.vsum{grid-template-columns:1fr}}
+/* v1.2.8 */
+#saveBar{position:sticky;top:0;z-index:900;display:flex;gap:12px;align-items:center;background:#b42318;color:#fff;padding:10px 18px;font-size:15px}
+#saveBar.hidden{display:none}
+#saveBar .btn{background:#fff;color:#b42318}
+#saveBar .btn,#saveBar b,#updBar .btn,#updBar b{white-space:nowrap}
+dialog.ask{border:0;border-radius:10px;padding:22px 26px;max-width:640px;box-shadow:0 12px 40px rgba(0,0,0,.35);color:var(--ink)}
+dialog.ask::backdrop{background:rgba(15,23,42,.55)}
+dialog.ask h2{margin:0 0 10px;font-size:19px}
+dialog.ask table{margin-bottom:14px}
+dialog.ask .row{margin-top:16px}
+#regTrash{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+#regTrash .btn.ghost{color:#344054}
+.bad{color:var(--bad);font-size:12.5px}
+/* raporti i kostos (rubrika 3) në letër: të gjitha kolonat A–P në gjerësinë e faqes */
+@media print{
+ #saveBar{display:none!important}
+ #tRap .card{padding:0!important;margin:0}
+ #tRap .card>div{overflow:visible!important}
+ #rapView .rap td,#rapView .rap th,#rapView .rap .gh td,#rapView .rap .gh td.a{font-size:6.8pt!important;padding:2px 2.5px!important;line-height:1.2}
+ #rapView .rap thead th{position:static;text-align:center}
+ #rapView .rap td,#rapView .rap th{border:1px solid #c9ced6}
+ #rapView .rap .gh td{white-space:normal;font-size:6pt!important}
+ #rapView .rap td.a{min-width:0;width:15%}
+ #rapView .rap .colL{font-size:6pt}
+ #rapView .rap tr{break-inside:avoid}
+}

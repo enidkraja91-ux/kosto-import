@@ -1,4 +1,11 @@
 // ASYCUDA World DPD (Shqipëri) – lexues i deklaratës doganore nga tokenat e PDF-së
+// Kutia 2 pa viza para emrave: disa firma, ose një firmë e vetme me adresën e saj
+const FIRM_RE=/(^|[^A-Z])(S\.?\s?P\.?\s?A|S\.?\s?R\.?\s?L\.?\s?S?|S\.?\s?N\.?\s?C|S\.?\s?A\.?\s?S|SH\.?\s?P\.?\s?K|SH\.?\s?A|S\.?\s?L\.?\s?U?|S\.?\s?A|SARL|GMBH|D\.?O\.?O|LTD|LLC|INC|A\.?\s?[GS])\.?$/i;
+const ADDR_RE=/\b(VIA|VIALE|V\.LE|STRADA|PIAZZA|P\.ZZA|CORSO|LOCALIT|LOC\.|ZONA|FRAZ|RRUGA|RR\.|RUGA|CALLE|CTRA|AVDA|RUE|STREET|STR\.|CAP)\b|\b\d{4,5}\b|^(ITALY|ITALIA|ITALI|SPAIN|ESPANA|SPANJE|GREECE|GREQI|TURKEY|TURQI|GERMANY|GJERMANI|FRANCE|FRANCA|KINE|CHINA|POLAND|POLONI|SLOVENIA|SLLOVENI)\b|\(\w{2}\)\s*$/i;
+function exporterNames(ls){const P=ls.flatMap(s=>s.split(',')).map(s=>{const m=s.match(/^(.*?)\s+(?:VIA|VIALE|STRADA|PIAZZA|CORSO|RRUGA|CALLE|CTRA)\b/i);return (m&&FIRM_RE.test(m[1])?m[1]:s).trim();}).filter(s=>/[A-Z]{3}/i.test(s));const firms=P.filter(s=>FIRM_RE.test(s));
+  if(firms.length>1||!P.some(s=>ADDR_RE.test(s)))return [...new Set(firms.length>1?firms:P)];
+  // një firmë me adresë: emri mund të jetë në dy rreshta (CERAMICHE ROSSI / GROUP SPA)
+  const i=P.indexOf(firms[0]);return i>0&&!P.slice(0,i).some(s=>ADDR_RE.test(s))?[P.slice(0,i+1).join(' ')]:P.slice(0,1);}
 function parseDeclTokens(pages){
   const num=s=>{if(s==null)return null;const t=String(s).replace(/\s/g,'').replace(/,/g,'');const v=parseFloat(t);return isNaN(v)?null:v;};
   const isNum=s=>/^-?[\d,]+(\.\d+)?$/.test(String(s).trim());
@@ -18,8 +25,8 @@ function parseDeclTokens(pages){
   const c20=firstBelow(/^20 Kushtet/,{dx1:100});h.incoterm=c20.map(t=>t.s).join(' ');
   const c5=firstBelow(/^5 Artikuj/,{dx1:30});h.nrArtikujsh=num((c5[0]||{}).s);
   const ex=find(/^2 Eksportuesi/,0)[0];if(ex){const ls=below(ex,{dx1:230,dy1:60}).filter(t=>t.x<280&&t.s!=='Nr').map(t=>t.s);h.eksportuesi=ls.join(' | ');
-    const dash=ls.filter(s=>/^-/.test(s));const src=dash.length?dash:ls;
-    h.eksportuesit=[...new Set(src.flatMap(s=>s.replace(/^[-\s]+/,'').split(',')).map(s=>s.trim()).filter(Boolean))];}
+    const dash=ls.filter(s=>/^-/.test(s));
+    h.eksportuesit=dash.length?[...new Set(dash.flatMap(s=>s.replace(/^[-\s]+/,'').split(',')).map(s=>s.trim()).filter(Boolean))]:exporterNames(ls);}
   const mr=find(/^8 Marresi/,0)[0];if(mr){const b=below(mr,{dx1:230,dy1:50});h.marresi=b.filter(t=>t.x<160).map(t=>t.s).join(' ');const n=b.find(t=>/^[A-Z]\d{8}[A-Z]$/.test(t.s))||all.find(t=>t.p===0&&Math.abs(t.y-mr.y)<4&&/^[A-Z]\d{8}[A-Z]$/.test(t.s));h.nipt=n?n.s:'';}
   const de=find(/^Emri i deklaruesit/)[0];if(de){const b=below(de,{dx1:150,dy1:20});h.deklaruesi=b.map(t=>t.s).join(' ');}
   // Artikujt
@@ -77,4 +84,4 @@ function parseDeclTokens(pages){
   if(h.nrArtikujsh&&h.nrArtikujsh!==D.items.length) D.warnings.push('Kutia 5 thotë '+h.nrArtikujsh+' artikuj, u lexuan '+D.items.length);
   return D;
 }
-if(typeof module!=='undefined')module.exports={parseDeclTokens};
+if(typeof module!=='undefined')module.exports={parseDeclTokens,exporterNames};

@@ -38,6 +38,20 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
           }
           function StopApp { Get-Process KostoImport -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          # testo-guasken.js: rreshtat OK/GABIM kalojne te rezultati
+          function Guaska([string[]]$a) {
+            node test/shell/testo-guasken.js @a | ForEach-Object { $script:results.Add("$_"); Write-Host $_; if ("$_" -like 'GABIM*') { $script:failed = $true } }
+            if ($LASTEXITCODE -ne 0) { $script:failed = $true }
+          }
+          Push-Location test; npm install --no-save --silent playwright-core@1 | Out-Null; Pop-Location
+          # dosje OneDrive per testin (makina e GitHub-it nuk ka OneDrive)
+          $od = "$env:RUNNER_TEMP\OneDrive"; New-Item -ItemType Directory -Force $od | Out-Null
+          Remove-Item Env:OneDriveConsumer, Env:OneDriveCommercial -ErrorAction SilentlyContinue
+          $env:OneDrive = $od
+          $ud = "$env:APPDATA\Kosto Importi"
+          $inst = "$env:LOCALAPPDATA\Programs\KostoImport"
+          $new = (Get-Content update\version.json -Raw | ConvertFrom-Json).version
 
           # 1. Shkarko instaluesin nga lidhja publike (si perdoruesi)
           $url = "https://github.com/${{ github.repository }}/raw/main/shkarko/KostoImport-Setup.exe"
@@ -45,10 +59,20 @@ jobs:
           $size = (Get-Item "$env:RUNNER_TEMP\KostoImport-Setup.exe").Length
           Check "Shkarkimi nga lidhja direkte ($([math]::Round($size/1MB)) MB)" ($size -gt 50MB)
 
-          # 2. Instalimi
+          # 1b. Versioni publik: ruan nje deklarate prove dhe merr perditesimin e kesaj dege me "Rihap tani"
+          Start-Process "$env:RUNNER_TEMP\KostoImport-Setup.exe" -ArgumentList '/S' -Wait
+          $srv0 = Start-Process python -ArgumentList '-m','http.server','8766','--directory','update' -PassThru -WindowStyle Hidden
+          Start-Sleep 3
+          $env:KOSTO_UPDATE_URL = 'http://127.0.0.1:8766'
+          Start-Process "$inst\KostoImport.exe" -ArgumentList '--remote-debugging-port=9333'
+          Guaska 'vjeter', $od, $new
+          Shot '0-perditesimi-nga-versioni-publik.png'
+          Remove-Item Env:KOSTO_UPDATE_URL
+
+          # 2. Instalimi mbi versionin publik, me app-in te hapur
           # instalo nga skedari i repos (lidhja publike mund te kete cache disa minuta)
           $p = Start-Process "shkarko\KostoImport-Setup.exe" -ArgumentList '/S' -PassThru -Wait
-          $inst = "$env:LOCALAPPDATA\Programs\KostoImport"
+          Stop-Process -Id $srv0.Id -Force
           Check "Instaluesi mbaroi pa gabim (kodi $($p.ExitCode))" ($p.ExitCode -eq 0)
           Check "KostoImport.exe u instalua" (Test-Path "$inst\KostoImport.exe")
           Check "Uninstall.exe u krijua" (Test-Path "$inst\Uninstall.exe")
@@ -63,8 +87,20 @@ jobs:
           $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\KostoImporti' -ErrorAction SilentlyContinue
           Check "Shfaqet te 'Apps & features' ($($reg.DisplayName) $($reg.DisplayVersion))" ($reg.DisplayName -eq 'Kosto Importi')
 
+          Check "Versioni i instaluar eshte v$new" (((Get-Content "$inst\resources\app\ui\version.json" -Raw | ConvertFrom-Json).version -eq $new) -and ($reg.DisplayVersion -eq $new))
+          Remove-Item "$ud\ui" -Recurse -Force -ErrorAction SilentlyContinue
+
+          # 2b. Pa OneDrive: app-i pyet, nuk kalon vete te Documents
+          $docs = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'KostoImport'
+          Remove-Item Env:OneDrive
+          Start-Process "$inst\KostoImport.exe"
+          Start-Sleep 10
+          Shot '5-pa-onedrive.png'
+          Check "Pa OneDrive app-i pret pergjigje dhe nuk krijon dosje te Documents" (($null -ne (Get-Process KostoImport -ErrorAction SilentlyContinue)) -and -not (Test-Path $docs))
+          StopApp
+          $env:OneDrive = $od
+
           # 3. Hapja nga ikona e Desktop-it, me adresen e vertete te perditesimeve
-          $ud = "$env:APPDATA\Kosto Importi"
           Invoke-Item $lnk
           Start-Sleep 25
           $proc = Get-Process KostoImport -ErrorAction SilentlyContinue
@@ -82,11 +118,30 @@ jobs:
           StopApp
 
           # 3b. Leximi i nje fature te skanuar (OCR) brenda app-it
-          Push-Location test/ocr; npm install --no-save --silent playwright-core@1 | Out-Null; Pop-Location
           Start-Process "$inst\KostoImport.exe" -ArgumentList '--remote-debugging-port=9333'
           Start-Sleep 12
           node test/ocr/testo-ocr.js shots\4-fature-e-skanuar.png
           Check "Fatura e skanuar u lexua (4 rreshta, sasi, njesi, cmim)" ($LASTEXITCODE -eq 0)
+          StopApp
+
+          # 3c. Guaska e re: skedar i zene, fshirja, kthimi, kopjimi i dosjes
+          Start-Process "$inst\KostoImport.exe" -ArgumentList '--remote-debugging-port=9333'
+          Guaska 'ri', $od, "$inst\resources\app\main.js"
+          Shot '6-guaska-e-re.png'
+          StopApp
+
+          # 3d. OneDrive mungon pasi eshte perdorur: dritarja tregon dosjen; "Provo perseri" vazhdon kur dosja kthehet
+          Rename-Item $od 'OneDrive-larg'
+          Start-Process "$inst\KostoImport.exe" -ArgumentList '--remote-debugging-port=9333'
+          Start-Sleep 10
+          Shot '7-onedrive-mungon.png'
+          Rename-Item "$od-larg" 'OneDrive'
+          [void](New-Object -ComObject WScript.Shell).AppActivate('Kosto Importi'); Start-Sleep 1
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+          Start-Sleep 10
+          Shot '8-onedrive-u-kthye.png'
+          $pages = try { (Invoke-RestMethod 'http://127.0.0.1:9333/json' -TimeoutSec 5) | Where-Object url -like 'file:*' } catch { $null }
+          Check "Pas kthimit te OneDrive-it 'Provo perseri' e hap app-in" ($null -ne $pages)
           StopApp
           Remove-Item "$ud\ui" -Recurse -Force -ErrorAction SilentlyContinue
 
@@ -116,6 +171,7 @@ jobs:
           Start-Sleep 8
           Check "Cinstalimi heq ikonen nga Desktop-i" (-not (Test-Path $lnk))
           Check "Cinstalimi heq programin" (-not (Test-Path "$inst\KostoImport.exe"))
+          Check "Cinstalimi nuk prek deklaratat" (Test-Path "$od\KostoImport\deklarata\Dprova1.json")
 
           $results | Set-Content shots\rezultati.txt -Encoding utf8
           Write-Host '----'; $results | ForEach-Object { Write-Host $_ }

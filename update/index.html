@@ -233,6 +233,32 @@ tr.mgrp .car{display:inline-block;width:1.1em;color:#2b4a8b}
 .vsum table{width:100%}.vsum td{padding:5px 6px;border-bottom:1px solid #e3e6eb;font-size:14px}.vsum .lab{font-weight:600;color:#344054}
 .vsum .rak{margin-top:0}
 @media(max-width:1000px){.vsum{grid-template-columns:1fr}}
+/* v1.2.8 */
+#saveBar{position:sticky;top:0;z-index:900;display:flex;gap:12px;align-items:center;background:#b42318;color:#fff;padding:10px 18px;font-size:15px}
+#saveBar.hidden{display:none}
+#saveBar .btn{background:#fff;color:#b42318}
+#saveBar .btn,#saveBar b,#updBar .btn,#updBar b{white-space:nowrap}
+dialog.ask{border:0;border-radius:10px;padding:22px 26px;max-width:640px;box-shadow:0 12px 40px rgba(0,0,0,.35);color:var(--ink)}
+dialog.ask::backdrop{background:rgba(15,23,42,.55)}
+dialog.ask h2{margin:0 0 10px;font-size:19px}
+dialog.ask table{margin-bottom:14px}
+dialog.ask .row{margin-top:16px}
+#regTrash{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+#regTrash .btn.ghost{color:#344054}
+.bad{color:var(--bad);font-size:12.5px}
+/* raporti i kostos (rubrika 3) në letër: të gjitha kolonat A–P në gjerësinë e faqes */
+@media print{
+ #saveBar{display:none!important}
+ #tRap .card{padding:0!important;margin:0}
+ #tRap .card>div{overflow:visible!important}
+ #rapView .rap td,#rapView .rap th,#rapView .rap .gh td,#rapView .rap .gh td.a{font-size:6.8pt!important;padding:2px 2.5px!important;line-height:1.2}
+ #rapView .rap thead th{position:static;text-align:center}
+ #rapView .rap td,#rapView .rap th{border:1px solid #c9ced6}
+ #rapView .rap .gh td{white-space:normal;font-size:6pt!important}
+ #rapView .rap td.a{min-width:0;width:15%}
+ #rapView .rap .colL{font-size:6pt}
+ #rapView .rap tr{break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -246,6 +272,7 @@ tr.mgrp .car{display:inline-block;width:1.1em;color:#2b4a8b}
   <button class="btn sec" id="bOpen" title="Hap një kopje rezervë">Hap kopje</button>
   <input type="file" id="fProj" accept=".json" class="hidden">
 </header>
+<div id="saveBar" class="hidden"></div>
 <div id="updBar" class="hidden"></div>
 <nav id="tabs">
   <button data-t="tReg" class="on">Deklaratat e regjistruara</button>
@@ -262,7 +289,7 @@ tr.mgrp .car{display:inline-block;width:1.1em;color:#2b4a8b}
   <div class="card noprint"><div class="row"><h2 style="margin:0">Deklaratat e regjistruara</h2><span style="flex:1"></span>
     <input id="regQ" placeholder="Kërko nr. ose datë…" style="width:240px"><button class="btn" id="bNew2">+ Deklaratë e re</button></div>
     <p class="mut" style="margin:6px 0 0">Çdo deklaratë ruhet vetë sa herë ndryshon diçka.</p><div id="dataInfo"></div></div>
-  <div class="card noprint" style="padding:8px 12px"><div id="regView"></div></div>
+  <div class="card noprint" style="padding:8px 12px"><div id="regView"></div><div id="regTrash" class="hidden"></div></div>
   <div id="regDoc"></div>
 </section>
 <section id="tDekl" class="hidden">
@@ -420,6 +447,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
  */function n(e){return e>=65&&e<=90||95===e||e>=97&&e<=122||e>=192&&e<=214||e>=216&&e<=246||e>=248&&e<=767||e>=880&&e<=893||e>=895&&e<=8191||e>=8204&&e<=8205||e>=8304&&e<=8591||e>=11264&&e<=12271||e>=12289&&e<=55295||e>=63744&&e<=64975||e>=65008&&e<=65533||e>=65536&&e<=983039}Object.defineProperty(r,"__esModule",{value:!0}),r.NC_NAME_START_CHAR="A-Z_a-z\xc0-\xd6\xd8-\xf6\xf8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\ud800\udc00-\udb7f\udfff",r.NC_NAME_CHAR="-"+r.NC_NAME_START_CHAR+".0-9\xb7\u0300-\u036f\u203f-\u2040",r.NC_NAME_START_CHAR_RE=new RegExp("^["+r.NC_NAME_START_CHAR+"]$","u"),r.NC_NAME_CHAR_RE=new RegExp("^["+r.NC_NAME_CHAR+"]$","u"),r.NC_NAME_RE=new RegExp("^["+r.NC_NAME_START_CHAR+"]["+r.NC_NAME_CHAR+"]*$","u"),r.isNCNameStartChar=n,r.isNCNameChar=function(e){return n(e)||45===e||46===e||e>=48&&e<=57||183===e||e>=768&&e<=879||e>=8255&&e<=8256}},{}]},{},[15])(15)}));
 //# sourceMappingURL=exceljs.min.js.map</script>
 <script>// ASYCUDA World DPD (Shqipëri) – lexues i deklaratës doganore nga tokenat e PDF-së
+// Kutia 2 pa viza para emrave: disa firma, ose një firmë e vetme me adresën e saj
+const FIRM_RE=/(^|[^A-Z])(S\.?\s?P\.?\s?A|S\.?\s?R\.?\s?L\.?\s?S?|S\.?\s?N\.?\s?C|S\.?\s?A\.?\s?S|SH\.?\s?P\.?\s?K|SH\.?\s?A|S\.?\s?L\.?\s?U?|S\.?\s?A|SARL|GMBH|D\.?O\.?O|LTD|LLC|INC|A\.?\s?[GS])\.?$/i;
+const ADDR_RE=/\b(VIA|VIALE|V\.LE|STRADA|PIAZZA|P\.ZZA|CORSO|LOCALIT|LOC\.|ZONA|FRAZ|RRUGA|RR\.|RUGA|CALLE|CTRA|AVDA|RUE|STREET|STR\.|CAP)\b|\b\d{4,5}\b|^(ITALY|ITALIA|ITALI|SPAIN|ESPANA|SPANJE|GREECE|GREQI|TURKEY|TURQI|GERMANY|GJERMANI|FRANCE|FRANCA|KINE|CHINA|POLAND|POLONI|SLOVENIA|SLLOVENI)\b|\(\w{2}\)\s*$/i;
+function exporterNames(ls){const P=ls.flatMap(s=>s.split(',')).map(s=>{const m=s.match(/^(.*?)\s+(?:VIA|VIALE|STRADA|PIAZZA|CORSO|RRUGA|CALLE|CTRA)\b/i);return (m&&FIRM_RE.test(m[1])?m[1]:s).trim();}).filter(s=>/[A-Z]{3}/i.test(s));const firms=P.filter(s=>FIRM_RE.test(s));
+  if(firms.length>1||!P.some(s=>ADDR_RE.test(s)))return [...new Set(firms.length>1?firms:P)];
+  // një firmë me adresë: emri mund të jetë në dy rreshta (CERAMICHE ROSSI / GROUP SPA)
+  const i=P.indexOf(firms[0]);return i>0&&!P.slice(0,i).some(s=>ADDR_RE.test(s))?[P.slice(0,i+1).join(' ')]:P.slice(0,1);}
 function parseDeclTokens(pages){
   const num=s=>{if(s==null)return null;const t=String(s).replace(/\s/g,'').replace(/,/g,'');const v=parseFloat(t);return isNaN(v)?null:v;};
   const isNum=s=>/^-?[\d,]+(\.\d+)?$/.test(String(s).trim());
@@ -439,8 +473,8 @@ function parseDeclTokens(pages){
   const c20=firstBelow(/^20 Kushtet/,{dx1:100});h.incoterm=c20.map(t=>t.s).join(' ');
   const c5=firstBelow(/^5 Artikuj/,{dx1:30});h.nrArtikujsh=num((c5[0]||{}).s);
   const ex=find(/^2 Eksportuesi/,0)[0];if(ex){const ls=below(ex,{dx1:230,dy1:60}).filter(t=>t.x<280&&t.s!=='Nr').map(t=>t.s);h.eksportuesi=ls.join(' | ');
-    const dash=ls.filter(s=>/^-/.test(s));const src=dash.length?dash:ls;
-    h.eksportuesit=[...new Set(src.flatMap(s=>s.replace(/^[-\s]+/,'').split(',')).map(s=>s.trim()).filter(Boolean))];}
+    const dash=ls.filter(s=>/^-/.test(s));
+    h.eksportuesit=dash.length?[...new Set(dash.flatMap(s=>s.replace(/^[-\s]+/,'').split(',')).map(s=>s.trim()).filter(Boolean))]:exporterNames(ls);}
   const mr=find(/^8 Marresi/,0)[0];if(mr){const b=below(mr,{dx1:230,dy1:50});h.marresi=b.filter(t=>t.x<160).map(t=>t.s).join(' ');const n=b.find(t=>/^[A-Z]\d{8}[A-Z]$/.test(t.s))||all.find(t=>t.p===0&&Math.abs(t.y-mr.y)<4&&/^[A-Z]\d{8}[A-Z]$/.test(t.s));h.nipt=n?n.s:'';}
   const de=find(/^Emri i deklaruesit/)[0];if(de){const b=below(de,{dx1:150,dy1:20});h.deklaruesi=b.map(t=>t.s).join(' ');}
   // Artikujt
@@ -510,19 +544,38 @@ function invLines(pages){const out=[];pages.forEach((p,pi)=>{const ts=p.filter(t
   ts.sort((a,b)=>b.y-a.y||a.x-b.x);let cur=null;
   for(const t of ts){if(!cur||Math.abs(cur.y-t.y)>2.5){cur={y:t.y,p:pi,t:[]};out.push(cur);}cur.t.push(t);}
   out.forEach(l=>l.t.sort((a,b)=>a.x-b.x));});return out;}
+const invText=pages=>invLines(pages).map(l=>l.t.map(t=>t.s).join(' ')).join('\n');
+const invNorm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const invWords=e=>e.toUpperCase().split(/[\s.,]+/).filter(w=>w.length>2&&!/^(SPA|SRL|IND|S\.P\.A)$/.test(w));
+// numri pranë fjalës "faturë": duhet të ketë shifër dhe të mos jetë datë ose numri i një dokumenti tjetër
+const INV_DOC='(?:fattura|invoice|rechnung|factura|fatura)\\b',INV_NR='((?:[A-Z]{1,4}[\\-\\/]?|(?:FT|FV|FA|FE|INV) )?\\d[A-Z0-9\\/\\-.]{0,20})';
+const INV_RE=[[new RegExp(INV_DOC+'[^\\n\\d]{0,40}?(?:\\b(?:num(?:ero|ber|mer)?|nr|no)\\b|\\bn(?=[\\s°º.:]))[\\s°º.:#]*'+INV_NR,'gi'),1],[new RegExp(INV_DOC+'[ \\t]*[:.]?[ \\t]*'+INV_NR,'gi'),3]];
+function invDocNr(t){for(const [re,min] of INV_RE)for(const m of t.matchAll(re)){const n=m[1].replace(/[.\/-]+$/,'');
+    if(invNorm(n).length<min||/(^|\D)\d{1,2}[\/.\-]\d{1,2}[\/.\-](\d{2}|\d{4})$/.test(n)||/(?:rif|ref|proforma|pro-forma|storno|acconto)\W*$/i.test(t.slice(Math.max(0,m.index-14),m.index))||/\b(?:rif|ref|acconto|anticip|advance|deposit|pro-?forma|storno|credit|ordin|order)/i.test(m[0].slice(0,m[0].length-m[1].length)))continue;return n;}
+  return '';}
+// eksportuesi i një faqeje, vetëm kur emri i tij është i plotë dhe s'ka tjetër
+function invPageSup(t,exporters){const full=invNorm(t),up=t.toUpperCase();let h=(exporters||[]).filter(e=>invNorm(e)&&full.includes(invNorm(e)));
+  if(!h.length)h=(exporters||[]).filter(e=>{const w=invWords(e);return w.length&&w.every(x=>up.includes(x));});
+  h=h.filter(e=>!h.some(o=>o!==e&&invNorm(o)!==invNorm(e)&&invNorm(o).includes(invNorm(e))));return h.length===1?h[0]:'';}
+// ndan faqet sipas faturave (si te të skanuarat): faturë e re kur ndryshon eksportuesi ose numri; kthen listat e indekseve
+function splitInvoicePages(pages,exporters){const out=[];let c=null;const eq=(a,b)=>{a=invNorm(a);b=invNorm(b);return a===b||(Math.min(a.length,b.length)>2&&(a.startsWith(b)||b.startsWith(a)));};
+  pages.forEach((p,i)=>{const t=invText([p]),s=invPageSup(t,exporters),n=invDocNr(t);
+    if(!c||(s&&c.s&&s!==c.s)||(n&&c.n&&!eq(n,c.n))||(s&&n&&!c.s&&!c.n)){c={s:'',n:'',ix:[]};out.push(c);}
+    c.s=c.s||s;c.n=c.n||n;c.ix.push(i);});
+  return out.map(x=>x.ix);}
 function parseInvoiceTokens(pages,exporters){
   const L=invLines(pages);const full=L.map(l=>l.t.map(t=>t.s).join(' ')).join('\n');
   const R={nr:'',data:'',supplier:'',lines:[],total:null};
   const up=full.toUpperCase();
-  const norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  let best=null,bs=0;for(const e of exporters||[]){const words=e.toUpperCase().split(/[\s.,]+/).filter(w=>w.length>2&&!/^(SPA|SRL|IND|S\.P\.A)$/.test(w));
+  const norm=invNorm;
+  let best=null,bs=0;for(const e of exporters||[]){const words=invWords(e);
     const hit=words.filter(w=>up.includes(w)).length;const sc=words.length?hit/words.length:0;if(sc>bs){bs=sc;best=e;}}
   if(bs>=0.5)R.supplier=best;
   for(const e of exporters||[])if(norm(full).includes(norm(e))){R.supplier=e;break;}
   return Object.assign(R,_rest());
   function _rest(){
     const m=full.match(/(?:fattura|invoice|rechnung|factura|fatura)[^\n]{0,40}?(?:n[°º.ro]*|no\.?|nr\.?|num(?:ero)?\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\/\-.]{0,20})/i)||full.match(/\b(?:n[°º]|nr\.|no\.)\s*([A-Z0-9][A-Z0-9\/\-]{0,20})/i);
-    if(m)R.nr=m[1].replace(/[.]$/,'');
+    R.nr=invDocNr(full)||(m&&/\d/.test(m[1])?m[1].replace(/[.]$/,''):'');
     const dd=full.match(/\b(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})\b/);if(dd)R.data=dd[1];
     const unitRe=/^(M2|MQ|M²|MTQ|PZ|PZ\.|PCS|PC|NR|N\.|KG|ML|MT|LT|CT|CF|SET|ST)$/i;
     for(const l of L){const toks=l.t.flatMap(t=>t.s.split(/\s+/));
@@ -733,7 +786,7 @@ function parseOcrInvoices(pages, exporters) {
     if (!cur.vat) cur.vat = ocrVat(text);
     if (!cur.adresa) cur.adresa = ocrAddress(text);
     cur.pages.push(pg.page); cur.lines.push(...lines);
-    // shtesa energjie (p.sh. Flaviker): një rresht më vete, një herë për faturë
+    // shtesa energjie: një rresht më vete, një herë për faturë
     const es = !cur.surch && text.match(/Energy[\s-]*Surcharge[^\n\d]{0,30}?(\d{1,3}(?:\.\d{3})*,\d{2})/i);
     if (es) { const v = ocrNum(es[1]); if (v) { cur.surch = true; cur.lines.push({ prod: 'Energy surcharge', qty: 1, price: v, total: v, disc: 0, um: 'COPË', ok: true, page: pg.page }); } }
     cur.disc = cur.disc || ocrDiscount(text);
@@ -841,14 +894,36 @@ if (typeof module !== 'undefined') module.exports = { isOcrDecl, parseOcrDecl, p
 //# sourceMappingURL=tesseract.min.js.map</script>
 <script>
 "use strict";
-const APP_VERSION='1.2.7';
+const APP_VERSION='1.2.8';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(v,d=2)=>v==null||v===''||isNaN(v)?'':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const toN=v=>{if(v==null||v==='')return 0;if(typeof v==='number')return v;const x=parseFloat(String(v).replace(/\s/g,'').replace(/,/g,'.'));return isNaN(x)?0:x;};
+// numri si e shkruan njeriu: 1234.56 · 1234,56 · 1,234.56 · 1.234,56 (kur ka vetëm një ndarës, ai është presja dhjetore)
+const toN=v=>{if(v==null||v==='')return 0;if(typeof v==='number')return v;let t=String(v).replace(/[\s'’]/g,'');const c=t.lastIndexOf(','),d=t.lastIndexOf('.');
+  if(c>=0&&d>=0)t=c>d?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+  else if(t.indexOf(',')!==c)t=t.replace(/,/g,'');else if(t.indexOf('.')!==d)t=t.replace(/\./g,'');else t=t.replace(',','.');
+  const x=parseFloat(t);return isNaN(x)?0:x;};
+// Rivizatimi bëhet pasi kursori ka kaluar te kutia tjetër (Tab) ose klikimi ka mbaruar; pastaj kursori kthehet te e njëjta kuti.
+const TODO=new Set();let soonT=0,PTR=0,EDIT=null,TAB=false;
+addEventListener('pointerdown',()=>{PTR=Date.now();TAB=false;},true);['pointerup','pointercancel'].forEach(t=>addEventListener(t,()=>{PTR=0;},true));
+addEventListener('keydown',e=>{if(e.key==='Tab')TAB=true;},true);addEventListener('input',e=>{EDIT=e.target;},true);
+addEventListener('change',e=>{if(EDIT===e.target)EDIT=null;if(e.target.tagName==='SELECT')PTR=0;},true);
+addEventListener('focusout',e=>{if(EDIT===e.target)EDIT=null;if(TODO.size)soon();});
+function soon(fn){if(fn)TODO.add(fn);clearTimeout(soonT);soonT=setTimeout(runSoon,0);}
+function runSoon(){if(PTR&&Date.now()-PTR<1500){soonT=setTimeout(runSoon,30);return;}
+  if(EDIT&&EDIT===document.activeElement)return; // po shkruhet: pret derisa të dalë nga kutia
+  const L=[...TODO];TODO.clear();keepFocus(()=>L.forEach(f=>f()));}
+function keepFocus(fn){const a=document.activeElement;const at=a&&a!==document.body?[...a.attributes].filter(x=>x.name==='id'||x.name.startsWith('data-')):[];
+  const pos=at.length&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;fn();
+  if(!at.length||a.isConnected)return;const n=document.querySelector(a.tagName+at.map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join(''));if(!n)return;n.focus({preventScroll:true});
+  if(pos&&n.setSelectionRange)n.setSelectionRange(pos[0],pos[1]);else if(n.type==='number'&&TAB)n.select();}
+// pyetje me disa zgjedhje; kthen vlerën e butonit, ose '' për Anulo / Esc
+function askUser(title,html,btns){return new Promise(ok=>{const d=document.createElement('dialog');d.className='ask';
+  d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2>${html}<div class="row">${btns.map(([v,t],i)=>`<button class="btn ${i?'sec':''}" value="${v}">${esc(t)}</button>`).join('')}</div></form>`;
+  d.addEventListener('close',()=>{d.remove();ok(d.returnValue);});document.body.appendChild(d);d.showModal();});}
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([$('pdfWorkerSrc').textContent],{type:'text/javascript'}));
 
-function blank(){return {v:2,decl:null,kursi:0,monedha:'EUR',markup:30,tvshShitje:20,tvshBlerje:20,hMode:'minus25',tvshNeKosto:false,tvshDekl:null,metoda:'excel',groups:[],
+function blank(){return {v:3,decl:null,kursi:0,monedha:'EUR',markup:30,tvshShitje:20,tvshBlerje:20,hMode:'minus25',tvshNeKosto:false,tvshDekl:null,metoda:'excel',groups:[],
   costs:[{name:'Transport deri në kufi (kutia 12)',amount:0,col:'N',src:'k12'},{name:'Transport brenda vendit',amount:0,col:'N'},{name:'Agjenti doganor',amount:0,col:'P'},{name:'Shpenzime bankare',amount:0,col:'P'}]};}
 const newKey=()=>'D'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let S=Object.assign(blank(),{key:newKey()});
@@ -859,32 +934,67 @@ const REG=window.kosto?{list:()=>window.kosto.list(),load:k=>window.kosto.load(k
   save:async(k,d)=>{localStorage.setItem('kreg_'+k,d);},
   del:async k=>{localStorage.removeItem('kreg_'+k);}};
 const hasContent=x=>!!(x.decl||x.groups.some(g=>g.lines.some(l=>!isEmpty(l))));
-let saveT=null;
+// gjendja nga një skedar i regjistrit, me vlerat që mungojnë te versionet e vjetra
+function fromReg(d,k){const x=Object.assign(blank(),d,{key:k});
+  // para v1.2.8 fitimi i vendosur pa numër nuk përdorej sapo fatura merrte numër: hiqet, që shifrat e ruajtura të mos ndryshojnë
+  if((d.v||0)<3){x.groups.forEach(g=>{if(g.mk&&g.mk['']!=null&&invList(g).length)delete g.mk[''];});x.v=3;}return x;}
+// ---- ruajtja: vetëm kur ka ndryshuar diçka; kur skedari është i zënë, provon vetë dhe pastaj njofton ----
+const sigOf=x=>JSON.stringify(x,(k,v)=>k==='_mt'?undefined:k==='lines'&&Array.isArray(v)?v.filter(l=>!isEmpty(l)):v);
+let saveT=null,SIG='';const UNS=new Map();let SAVING=null,reT=null; // UNS: çfarë nuk është shkruar ende (vetëm versioni i fundit)
+const SAVE_WAIT=[300,800,2000];
+function regSave(k,json){UNS.set(k,json);return regPush();}
+function regPush(){return SAVING||(SAVING=pushAll().finally(()=>{SAVING=null;}));}
+async function pushAll(){clearTimeout(reT);for(let i=0;;i++){let err=null;
+    for(const [k,j] of [...UNS]){try{if(await REG.save(k,j)===false)throw new Error('skedar i pavlefshëm');if(UNS.get(k)===j)UNS.delete(k);}catch(e){console.error(e);err=e;}}
+    if(!UNS.size){saveBar();return true;}
+    if(!err){i=-1;continue;} // ndërkohë erdhi një version më i ri
+    if(i>=SAVE_WAIT.length){saveBar(err);reT=setTimeout(regPush,5000);return false;}
+    await new Promise(r=>setTimeout(r,SAVE_WAIT[i]));}}
+const whyErr=e=>{const m=String(e&&e.message||e).replace(/^Error invoking remote method '[^']*': (Error: )?/,'');
+  return /EPERM|EACCES|EBUSY/.test(m)?'skedari është i zënë nga një program tjetër, p.sh. OneDrive ose antivirusi':/ENOSPC|quota/i.test(m)?'nuk ka më vend në disk':/ENOENT/.test(m)?'dosja e të dhënave nuk gjendet':m;};
+function saveBar(err){const b=$('saveBar');b.className=err?'':'hidden';if(!err)return;
+  b.innerHTML=`<b>⚠ Ndryshimet e fundit nuk janë ruajtur</b> <span>${esc(whyErr(err))}. Provoj vetë çdo 5 sekonda; mos e mbyll app-in.</span><span style="flex:1"></span><button class="btn" id="bSaveNow">Provo përsëri</button>`;
+  $('bSaveNow').onclick=()=>{$('bSaveNow').textContent='Duke provuar…';regPush();};}
 function save(){try{localStorage.setItem('kosto_last',S.key);}catch(e){}const bc=document.getElementById('bClose');if(bc)bc.classList.toggle('hidden',!hasContent(S));
-  clearTimeout(saveT);saveT=setTimeout(()=>{if(hasContent(S)){S._mt=Date.now();REG.save(S.key,JSON.stringify(S)).catch(e=>console.error(e));}},400);}
-function flushSave(){clearTimeout(saveT);if(hasContent(S)){S._mt=Date.now();return REG.save(S.key,JSON.stringify(S));}return Promise.resolve();}
-window.addEventListener('beforeunload',()=>{if(hasContent(S)){S._mt=Date.now();REG.save(S.key,JSON.stringify(S));}});
-const pDate=d=>{const m=String(d||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?new Date(+m[3],m[2]-1,+m[1]).getTime():0;};
+  clearTimeout(saveT);saveT=setTimeout(flushSave,400);}
+// shkruan ndryshimet tani; kthen true kur gjithçka është ruajtur
+function flushSave(){clearTimeout(saveT);if(hasContent(S)){const g=sigOf(S);if(g!==SIG){SIG=g;S._mt=Date.now();return regSave(S.key,JSON.stringify(S));}}return UNS.size?regPush():Promise.resolve(true);}
+// para se të mbyllet ose të ndërrohet deklarata: nuk vazhdohet kur ruajtja dështon
+async function safeFlush(){if(await flushSave())return true;alert('Ndryshimet e fundit nuk u ruajtën dot, prandaj deklarata mbetet e hapur që të mos humbasë asgjë. Provo përsëri pas pak.');return false;}
+let QUIT=0; // 1 = po pyet, 2 = mbyllet
+window.addEventListener('beforeunload',e=>{if(QUIT===2)return;const p=flushSave();if(!window.kosto||!UNS.size)return;e.preventDefault();e.returnValue=false; // dritarja pret ruajtjen
+  if(!QUIT){QUIT=1;p.then(async ok=>{if(!ok&&await askUser('Ndryshimet e fundit nuk janë ruajtur','<p>Skedari i deklaratës nuk u shkrua dot. Nëse e mbyll app-in tani, ndryshimet e fundit humbasin.</p>',[['','Mos e mbyll'],['x','Mbyll pa ruajtur']])!=='x'){QUIT=0;return;}QUIT=2;window.close();});}});
+// ---- datat: 21/11/2026, 21.11.2026, 21-11-26 ose 2026-11-21 ----
+function dateOf(t){t=String(t||'');let m=t.match(/(?:^|\D)(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?!\d)/);m=m?[0,m[3],m[2],m[1]]:t.match(/(?:^|\D)(\d{1,2})\s*[-\/. ]\s*(\d{1,2})\s*[-\/. ]\s*(\d{4}|\d{2})(?!\d)/);if(!m)return null;
+  const y=+m[3]+(m[3].length===2?2000:0),x=new Date(y,m[2]-1,+m[1]);return x.getDate()===+m[1]&&x.getMonth()===m[2]-1?x:null;}
+const pDate=d=>{const x=dateOf(d);return x?x.getTime():0;};
+const p2=n=>String(n).padStart(2,'0');const dmy=x=>p2(x.getDate())+'/'+p2(x.getMonth()+1)+'/'+x.getFullYear();
+const dmyhm=t=>{const x=new Date(t);return dmy(x)+' '+p2(x.getHours())+':'+p2(x.getMinutes());};
 function summary(x){const h=x.decl?x.decl.header:{};const ls=(x.groups||[]).flatMap(g=>g.lines||[]).filter(l=>!isEmpty(l));
   return {id:h.id||'',nr:h.nr||'',data:h.data||'',eksp:(h.eksportuesit||[]).length,fat:(x.groups||[]).filter(g=>(g.lines||[]).some(l=>!isEmpty(l))).length,rreshta:ls.length,
     tot:ls.reduce((s,l)=>s+toN(l.qty)*toN(l.price),0),totDekl:h.totalFature||0,kursi:x.kursi||h.kursi||0,mon:x.monedha||'EUR',mt:x._mt||0,hasPdf:!!x.hasPdf};}
-let REGOPEN=null;
+let REGOPEN=null,REGSEEN=new Map(); // muajt e hapur; muaji i çdo deklarate herën e fundit
+const mKey=d=>{const t=pDate(d);if(!t)return '0';const x=new Date(t);return x.getFullYear()+'-'+p2(x.getMonth()+1);};
 const mLabel=gk=>gk==='0'?'Pa datë':['Janar','Shkurt','Mars','Prill','Maj','Qershor','Korrik','Gusht','Shtator','Tetor','Nëntor','Dhjetor'][+gk.slice(5)-1]+' '+gk.slice(0,4);
 async function renderReg(){
-  const el=$('regView');let list=[];try{list=await REG.list();}catch(e){el.innerHTML='<div class="msg e">Gabim në leximin e regjistrit: '+esc(e.message)+'</div>';return;}
+  const el=$('regView');let list=[];try{list=await REG.list();}catch(e){el.innerHTML='<div class="msg e">Gabim në leximin e regjistrit: '+esc(whyErr(e))+'.</div>';return;}
   const q=($('regQ').value||'').trim().toLowerCase();
   list=list.filter(r=>!String(r.key).startsWith('_'));
-  let rows=list.map(r=>({key:r.key,...summary(Object.assign(blank(),r.data)),mt:r.mtime||(r.data&&r.data._mt)||0}));
+  let rows=list.map(r=>{const x=summary(Object.assign(blank(),r.data));return {key:r.key,...x,mt:r.mtime||(r.data&&r.data._mt)||0,gk:mKey(x.data)};});
+  // hapet muaji i fundit, pastaj muaji i çdo deklarate të re ose me datë të ndryshuar
+  if(!REGOPEN)REGOPEN=new Set(rows.map(r=>r.gk).sort().slice(-1).concat(rows.filter(r=>r.key===S.key||r.key===REGV).map(r=>r.gk)));
+  else rows.forEach(r=>{if(REGSEEN.get(r.key)!==r.gk)REGOPEN.add(r.gk);});
+  REGSEEN=new Map(rows.map(r=>[r.key,r.gk]));
   if(q)rows=rows.filter(r=>(r.nr+' '+r.data+' '+r.id).toLowerCase().includes(q));
   rows.sort((a,b)=>(pDate(b.data)-pDate(a.data))||(b.mt-a.mt));
-  const gm={};rows.forEach(r=>{const t=pDate(r.data);const d=t?new Date(t):null;const gk=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'0';(gm[gk]=gm[gk]||[]).push(r);});
+  const gm={};rows.forEach(r=>(gm[r.gk]=gm[r.gk]||[]).push(r));
   const groups=Object.entries(gm).sort((a,b)=>b[0].localeCompare(a[0]));
-  if(!REGOPEN){REGOPEN=new Set(groups.length?[groups[0][0]]:[]);const cur=rows.find(r=>r.key===S.key||r.key===REGV);if(cur)groups.forEach(([gk,rs])=>{if(rs.includes(cur))REGOPEN.add(gk);});}
+  renderTrash();
   if(!rows.length){el.innerHTML=q&&list.length?'<p class="mut">Asnjë deklaratë nuk përputhet me kërkimin "'+esc(q)+'".</p>':'<p class="mut">Nuk ka ende deklarata të regjistruara. Kliko "+ Deklaratë e re" dhe ngarko PDF-në e deklaratës.</p>';return;}
   el.innerHTML=`<table class="a4t reg"><colgroup><col style="width:4%"><col style="width:11%"><col style="width:11%"><col style="width:16%"><col style="width:6%"><col style="width:10%"><col style="width:10%"><col style="width:32%"></colgroup>
    <thead><tr class="hl"><th>#</th><th>DATA E DEKLARATËS</th><th>NR. DEKLARATE</th><th>NR. I PLOTË</th><th class="n">FATURA</th><th class="n">TOTALI EURO</th><th>NDRYSHUAR</th><th></th></tr></thead><tbody>
    ${groups.map(([gk,rs])=>{const op=q||REGOPEN.has(gk);return `<tr class="mgrp" data-mg="${esc(gk)}"><td colspan="8"><span class="car">${op?'▾':'▸'}</span> <b>${esc(mLabel(gk))}</b> <span class="mut">· ${rs.length} deklarata · ${fmt(rs.reduce((a,r)=>a+(+r.tot||0),0))} EUR</span></td></tr>`+(op?rs.map((r,i)=>`<tr class="${r.key===REGV?'cur':''}"><td>${i+1}</td><td><b>${esc(r.data||'—')}</b></td><td><b>${r.nr?'R '+esc(r.nr):'<span class="mut">pa deklaratë</span>'}</b></td><td>${esc(r.id)}</td><td class="n">${r.fat}</td><td class="n">${fmt(r.tot)}</td>
-   <td class="mut">${r.mt?(d=>[d.getDate(),d.getMonth()+1].map(x=>String(x).padStart(2,'0')).join('/')+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))(new Date(r.mt)):''}</td>
+   <td class="mut">${r.mt?dmyhm(r.mt):''}</td>
    <td class="acts"><button class="btn sm" data-act="rap" data-k="${esc(r.key)}" title="Shiko raportin e plotë të kostos">Shiko</button><button class="btn sm sec" data-act="orig" data-k="${esc(r.key)}" ${r.hasPdf&&ORIG_OK?'':'disabled'} title="${r.hasPdf?'Shiko PDF-në origjinale të deklaratës':ORIG_OK?'PDF-ja origjinale nuk është ruajtur (ngarkoje sërish te rubrika 1)':'Kërkon versionin e ri të app-it'}">Origjinali</button><button class="btn sm sec" data-act="print" data-k="${esc(r.key)}" title="Printo raportin A4">Printo</button><button class="btn sm sec" data-act="edit" data-k="${esc(r.key)}" title="Hap faturat për t'i modifikuar">Modifiko</button><button class="btn del" data-rdel="${esc(r.key)}" title="Fshi">✕</button></td></tr>`).join(''):'');}).join('')}</tbody></table>`;
   el.querySelectorAll('[data-mg]').forEach(tr=>tr.addEventListener('click',()=>{const g=tr.dataset.mg;if(REGOPEN.has(g))REGOPEN.delete(g);else REGOPEN.add(g);renderReg();}));
   el.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',async()=>{const k=b.dataset.k,a=b.dataset.act;
@@ -892,12 +1002,26 @@ async function renderReg(){
     if(a==='edit'){await openKey(k,'tFat');return;}
     await viewReg(k,a==='print');}));
   el.querySelectorAll('[data-rdel]').forEach(b=>b.addEventListener('click',async()=>{const r=rows.find(x=>x.key===b.dataset.rdel);
-    if(!confirm('Fshi deklaratën '+(r.nr?'R '+r.nr:'')+' '+(r.data||'')+' nga regjistri?'))return;await REG.del(r.key);if(r.key===REGV){$('regDoc').innerHTML='';REGV=null;}if(r.key===S.key){S=Object.assign(blank(),{key:newKey()});renderAll();}renderReg();}));
+    if(!confirm('Fshi deklaratën '+(r.nr?'R '+r.nr:'')+' '+(r.data||'')+' nga regjistri?'+(TRASH?'\n\nMund ta kthesh më vonë te "Deklaratat e fshira".':'')))return;
+    if(r.key===S.key&&!await safeFlush())return;
+    try{await REG.del(r.key);}catch(e){alert('Deklarata nuk u fshi dot: '+whyErr(e)+'.');return;}
+    if(r.key===REGV){$('regDoc').innerHTML='';REGV=null;}if(r.key===S.key){S=Object.assign(blank(),{key:newKey()});SIG='';renderAll();}else renderReg();}));
 }
+// deklaratat e fshira (dosja te_fshira) dhe kthimi i tyre bashkë me PDF-në origjinale; kërkon app-in 1.2.8
+const TRASH=window.kosto&&window.kosto.trashList?window.kosto:null;
+let trashOpen=false;
+async function renderTrash(){const el=$('regTrash');if(!TRASH||$('tReg').classList.contains('hidden'))return;let L=[];try{L=await TRASH.trashList();}catch(e){console.error(e);}
+  L=L.map(x=>({...x,...summary(Object.assign(blank(),x.data))})).sort((a,b)=>b.t-a.t);
+  el.classList.toggle('hidden',!L.length);if(!L.length)return;
+  el.innerHTML=`<button class="btn ghost" id="bTrash"><span class="car">${trashOpen?'▾':'▸'}</span> Deklaratat e fshira (${L.length})</button>${trashOpen?`<table class="a4t reg"><colgroup><col style="width:18%"><col style="width:14%"><col style="width:14%"><col style="width:10%"><col style="width:14%"><col style="width:30%"></colgroup>
+    <thead><tr class="hl"><th>FSHIRË MË</th><th>DATA E DEKLARATËS</th><th>NR. DEKLARATE</th><th class="n">FATURA</th><th class="n">TOTALI EURO</th><th></th></tr></thead><tbody>
+    ${L.map(x=>`<tr><td class="mut">${dmyhm(x.t)}</td><td>${esc(x.data||'—')}</td><td>${x.nr?'R '+esc(x.nr):'<span class="mut">pa deklaratë</span>'}</td><td class="n">${x.fat}</td><td class="n">${fmt(x.tot)}</td><td class="acts"><button class="btn sm sec" data-tr="${esc(x.file)}">Kthe te regjistri</button>${x.old?' <span class="mut">version i mëparshëm; kthehet si kopje më vete</span>':''}</td></tr>`).join('')}</tbody></table>`:''}`;
+  $('bTrash').onclick=()=>{trashOpen=!trashOpen;renderTrash();};
+  el.querySelectorAll('[data-tr]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await TRASH.trashRestore(b.dataset.tr);}catch(e){alert('Deklarata nuk u kthye dot: '+whyErr(e)+'.');}renderReg();});}
 // shikim vetëm për lexim brenda rubrikës "Deklaratat e regjistruara" (nuk ngarkohet te rubrikat 1–4)
 let REGV=null;
 async function viewReg(k,print){const d=await REG.load(k);if(!d){alert('Nuk u gjetën.');return;}
-  const keep=S;let html='',full='',h=null;try{S=Object.assign(blank(),d,{key:k});h=S.decl?S.decl.header:null;html=ahHtml();
+  const keep=S;let html='',full='',h=null;try{S=fromReg(d,k);h=S.decl?S.decl.header:null;html=ahHtml();
     if(!print){const C=compute();full=`<div class="noprint vfull"><div class="card" style="padding:6px"><div style="overflow-x:auto">${rapHtml(C)}</div></div>
       <div class="card vsum"><div><h2>Përmbledhje</h2>${sumTbl(C)}</div><div><h2>Kostot (lekë)</h2><table>${S.costs.filter(c=>toN(c.amount)).map(c=>`<tr><td class="lab">${esc(c.name)}</td><td>${c.col==='N'||c.col==='O'?c.col:'P'}</td><td class="n">${fmt(toN(c.amount))}</td></tr>`).join('')}${C.tx.duty?`<tr><td class="lab">Dogana/akciza nga deklarata</td><td>P</td><td class="n">${fmt(C.tx.duty)}</td></tr>`:''}</table></div><div>${rakHtml(C,true)}</div></div></div>`;}
     }finally{S=keep;}
@@ -908,10 +1032,14 @@ async function viewReg(k,print){const d=await REG.load(k);if(!d){alert('Nuk u gj
   $('rvP').onclick=()=>printAs('portrait');$('rvX').onclick=()=>{el.innerHTML='';REGV=null;renderReg();};$('rvE').onclick=()=>openKey(k,'tFat');if($('rvO'))$('rvO').onclick=()=>showOrig(k);
   renderReg();el.scrollIntoView({behavior:'smooth',block:'start'});
   if(print)setTimeout(()=>printAs('portrait'),300);}
-async function openKey(k,tab){if(k!==S.key&&!pendGuard())return;$('regDoc').innerHTML='';REGV=null;await flushSave();const d=await REG.load(k);if(!d){alert('Nuk u gjet.');return;}S=Object.assign(blank(),d,{key:k});PEND=[];
-  try{localStorage.setItem('kosto_last',k);}catch(e){}$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab(tab||(S.decl?'tRap':'tDekl'));}
-function goTab(t){const b=document.querySelector(`#tabs [data-t="${t}"]`);if(b)b.click();}
-async function newDecl(){if(!pendGuard())return;await flushSave();S=Object.assign(blank(),{key:newKey()});PEND=[];$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab('tDekl');}
+async function openKey(k,tab){
+  if(k!==S.key||!PEND.length){if(!pendGuard()||!await safeFlush())return;const d=await REG.load(k);if(!d){alert('Nuk u gjet.');return;}openState(fromReg(d,k));} // deklarata e hapur me fatura në pritje nuk ringarkohet
+  $('regDoc').innerHTML='';REGV=null;goTab(tab||(S.decl?'tRap':'tDekl'));}
+// vendos deklaratën e hapur; isNew = ende e paruajtur
+function openState(x,isNew){S=x;PEND=[];DEL=null;SIG='';try{localStorage.setItem('kosto_last',S.key);}catch(e){}$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();if(!isNew)SIG=sigOf(S);}
+const freshState=()=>openState(Object.assign(blank(),{key:newKey()}),true);
+function goTab(t){if(document.activeElement)document.activeElement.blur();const b=document.querySelector(`#tabs [data-t="${t}"]`);if(b)b.click();}
+async function newDecl(){if(!pendGuard()||!await safeFlush())return;freshState();goTab('tDekl');}
 $('regQ').addEventListener('input',renderReg);$('bNew2').addEventListener('click',newDecl);
 const blankLine=()=>({prod:'',qty:'',price:'',um:'M2'});
 const UMS=[['M2','M2'],['COPË','COPË'],['KG','KG']];
@@ -928,23 +1056,43 @@ let DEL=null;
 // ---- kujtesa: korrigjimet për çdo furnitor (ruhet te dosja e të dhënave si _kujtesa.json) ----
 let MEM={};
 async function memLoad(){try{const d=await REG.load('_kujtesa');MEM=(d&&d.m)||{};}catch(e){MEM={};}}
-function memSave(){REG.save('_kujtesa',JSON.stringify({m:MEM,_mt:Date.now()})).catch(e=>console.error(e));}
+function memSave(){regSave('_kujtesa',JSON.stringify({m:MEM,_mt:Date.now()}));}
 const nk=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
-const lineK0=l=>{if(l.k0==null)l.k0=nk(l.kod)?'K:'+nk(l.kod):'D:'+nk(l.desc!=null?l.desc:l.prod);return l.k0;};
+// Çelësi i kujtesës është kodi. Kur kodi është i shkurtër (p.sh. AB1) ose i njëjtë për disa produkte të faturës, merret kodi bashkë me përshkrimin.
+const weakCode=c=>nk(c).replace(/ /g,'').length<5;
+const descKey=l=>nk((l.desc!=null?l.desc:l.prod)+' '+(l.fmt||''));
+function setK0(r){const L=r.lines||[];L.filter(l=>l.k0==null).forEach(l=>{const c=nk(l.kod);l.k0=!c?'D:'+nk(l.desc!=null?l.desc:l.prod):weakCode(c)||L.some(x=>nk(x.kod)===c&&descKey(x)!==descKey(l))?'K:'+c+'|'+descKey(l):'K:'+c;});}
 const ACT_L={art:'Artikull',spread:'Shpërndaj vlerën',drop:'Hiq'};
-function memSug(r,l){const m=r.supplier&&MEM[nk(r.supplier)];if(!m||l.sugIgn)return null;const rec=m[lineK0(l)];if(!rec)return null;
+function memSug(r,l){const m=r.supplier&&MEM[nk(r.supplier)];if(!m||l.sugIgn)return null;const rec=m[l.k0]||(l.k0.includes('|')?null:m[l.k0+'|'+descKey(l)]);if(!rec)return null;
   const cur=memVals(l);const diff=MF.filter(k=>rec[k]!=null&&String(rec[k])!==cur[k]);return diff.length?{rec,diff}:null;}
 function memApply(l,rec){['kod','desc','fmt','um','act'].forEach(k=>{if(rec[k]!=null)l[k]=rec[k];});l.ok=l.act!=='drop';l.fromMem=true;}
-function memLearn(r){if(!r.supplier)return;const s=nk(r.supplier);MEM[s]=MEM[s]||{};
+function memLearn(r){if(!r.supplier)return;const s=nk(r.supplier);MEM[s]=MEM[s]||{};setK0(r);
   let ch=false;r.lines.forEach(l=>{const o=l.o0;if(!o)return;const cur=memVals(l);const d={};MF.forEach(k=>{if(cur[k]!==o[k])d[k]=cur[k];});
-    const k0=lineK0(l);if(Object.keys(d).length){MEM[s][k0]=Object.assign(MEM[s][k0]||{},d);ch=true;}});if(ch)memSave();}
+    const k0=l.k0;if(Object.keys(d).length){MEM[s][k0]=Object.assign(MEM[s][k0]||{},d);ch=true;}});if(ch)memSave();}
 const MF=['kod','desc','fmt','um','act'];
 const memVals=l=>({kod:String(l.kod||''),desc:String(l.desc!=null?l.desc:(l.prod||'')),fmt:String(l.fmt||''),um:l.um||'M2',act:l.act||'art'});
 // fitimi për çdo faturë: g.mk = {nrFature: %}; pa vendosje = standardi (FITIM % te paneli)
 const invList=g=>{const a=[];const add=x=>{x=String(x||'').trim();if(x&&!a.includes(x))a.push(x);};(g.fat||[]).forEach(f=>add(f.nr));String(g.inv||'').split(/[,;]/).forEach(add);(g.lines||[]).forEach(l=>add(l.inv));return a;};
-function lineInv(g,l){if(l.inv)return l.inv;const L=invList(g);return L.length===1?L[0]:'';}
-function lineMk(g,l){const nr=lineInv(g,l);return g.mk&&nr&&g.mk[nr]!=null?toN(g.mk[nr]):toN(S.markup);}
-const mkSel=(attrs,v)=>{const std=v==null;const c=!std&&toN(v)!==40;return `<select class="mk" ${attrs} data-mks="1"><option value="" ${std?'selected':''}>Standard (${fmt(toN(S.markup),0)}%)</option><option value="40" ${!std&&!c?'selected':''}>40%</option><option value="c" ${c?'selected':''}>Tjetër…</option></select>${!std?`<input class="n mkv" type="number" step="any" ${attrs} data-mkv="1" value="${esc(v)}" style="width:70px">%`:''}`;};
+// rreshti pa numër i takon faturës së vetme të grupit, përveç kur rreshtat pa numër mbahen veç (g.mk[''] ekziston; '' = standard)
+function lineInv(g,l){if(l.inv)return l.inv;const L=invList(g);return L.length===1&&!(g.mk&&g.mk['']!=null)?L[0]:'';}
+function lineMk(g,l){const m=g.mk&&g.mk[lineInv(g,l)];return m!=null&&m!==''?toN(m):toN(S.markup);}
+// zgjedhjet e fitimit që tregohen te grupi; '' = rreshtat pa numër fature
+const mkList=g=>{const L=invList(g);return !L.length||(g.mk&&g.mk['']!=null&&g.lines.some(l=>!isEmpty(l)&&!lineInv(g,l)))?L.concat(''):L;};
+const invSplit=t=>[...new Set(String(t||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean))];
+// numri i faturës ndryshon kudo: te rreshtat, te fatura e lexuar, te fitimi dhe te rakordimi
+function renameInv(g,old,nw){if(old===nw)return;if(old)g.lines.forEach(l=>{if(l.inv===old)l.inv=nw;});(g.fat||[]).forEach(f=>{if((f.nr||'')===old)f.nr=nw;});
+  if(g.mk&&g.mk[old]!=null){if(g.mk[nw]==null&&g.mk[old]!=='')g.mk[nw]=g.mk[old];delete g.mk[old];}
+  const a=rakKey(g,old),b=rakKey(g,nw);if(a!==b)Object.values(S.rak||{}).forEach(m=>{if(m[a]!=null){m[b]=toN(m[b])+toN(m[a]);delete m[a];}});}
+// ndryshimi te kutia "Nr. fature" e grupit: numrat e hequr zëvendësohen me të shtuarit, sipas radhës
+function invEdited(g,before,after){const A=invSplit(before),B=invSplit(after),out=A.filter(x=>!B.includes(x)),add=B.filter(x=>!A.includes(x));
+  if(out.length&&out.length===add.length)out.forEach((x,i)=>renameInv(g,x,add[i]));
+  else if(A.length===1&&!B.length)renameInv(g,A[0],'');
+  else if(!A.length&&B.length===1&&!g.lines.some(l=>l.inv))renameInv(g,'',B[0]);
+  else if(A.length===1&&!out.length&&add.length)g.lines.forEach(l=>{if(!l.inv&&!isEmpty(l)&&!(g.mk&&g.mk['']!=null))l.inv=A[0];});}
+// para v1.2.8 korrigjimi i numrit nuk kalonte te artikujt: kthen [numri i vjetër, numri i ri], ose null
+function oldInv(g){const A=invSplit(g.inv),B=[...new Set([...(g.fat||[]).map(f=>f.nr),...g.lines.map(l=>l.inv)].map(x=>String(x||'').trim()).filter(Boolean))];
+  const a=A.filter(x=>!B.includes(x)),b=B.filter(x=>!A.includes(x));return a.length===1&&b.length===1?[b[0],a[0]]:null;}
+const mkSel=(attrs,v)=>{const std=v==null||v==='';const c=!std&&toN(v)!==40;return `<select class="mk" ${attrs} data-mks="1"><option value="" ${std?'selected':''}>Standard (${fmt(toN(S.markup),0)}%)</option><option value="40" ${!std&&!c?'selected':''}>40%</option><option value="c" ${c?'selected':''}>Tjetër…</option></select>${!std?`<input class="n mkv" type="number" step="any" ${attrs} data-mkv="1" value="${esc(v)}" style="width:70px">%`:''}`;};
 // lexon zgjedhjen e fitimit nga select/input dhe kthen null (standard) ose numër
 function mkRead(el){if(el.dataset.mkv)return el.value===''?null:toN(el.value);return el.value===''?null:el.value==='c'?(toN(S.markup)===35?36:35):toN(el.value);}
 const umLbl=u=>u==='COPË'?'copë':u==='KG'?'kg':'m²';
@@ -997,28 +1145,35 @@ async function loadPdf(f){
       if(!dPg.length){manual=true;Object.assign(D,manualDecl());}}
     D.file=f.name;
     try{const ex=(await REG.list()).find(r=>r.key!==S.key&&r.data&&r.data.decl&&r.data.decl.header.id&&r.data.decl.header.id===D.header.id);
-      if(ex&&confirm('Deklarata '+D.header.id+' është e regjistruar. Ta hap atë (OK) apo të vazhdoj këtu si kopje (Anulo)?')){await openKey(ex.key);$('pdfMsg').innerHTML='';return;}}catch(e){}
-    S.decl=D;S.tvshDekl=null;delete S.rak;
+      if(ex&&confirm('Deklarata '+D.header.id+' është e regjistruar. Ta hap atë (OK) apo ta regjistroj edhe një herë si kopje (Anulo)?')){await openKey(ex.key);$('pdfMsg').innerHTML='';return;}}catch(e){}
+    // deklarata e hapur nuk zëvendësohet: ruhet, mbyllet dhe PDF-ja hapet si deklaratë e re
+    const c=S.decl&&S.decl.header,h=D.header;let keep=false,closed='';
+    if(c&&!(c.id&&h.id?c.id===h.id:c.nr&&c.nr===h.nr&&pDate(c.data)===pDate(h.data))){const nm=c.nr?'Deklarata R '+esc(c.nr):'Deklarata pa numër';let a='n';
+      if(!(c.id||c.nr)||!(h.id||h.nr))a=await askUser('Ku ta vendos këtë PDF?',`<p>${nm} është e hapur. ${manual?'PDF-ja që zgjodhe nuk u njoh si deklaratë doganore.':'PDF-ja që zgjodhe është deklarata R '+esc(h.nr)+'.'}</p>`,
+        [['n','Hape si deklaratë të re'],...(manual&&!ORIG_OK?[]:[['k',manual?'Ruaje si PDF origjinale të deklaratës së hapur':'Plotëso me të deklaratën e hapur']]),['','Anulo']]);
+      if(!a||(a==='n'&&(!pendGuard()||!await safeFlush()))){$('pdfMsg').innerHTML='';return;}
+      if(a==='n'){freshState();closed=`<div class="msg o">${nm} u ruajt te regjistri dhe u mbyll.</div>`;}else keep=manual;}
+    if(!keep){S.decl=D;S.tvshDekl=null;delete S.rak;
     if(D.header.kursi)S.kursi=D.header.kursi;if(D.header.monedha)S.monedha=D.header.monedha;
     const k12=S.costs.find(c=>c.src==='k12');if(k12)k12.amount=D.header.detajeVlere||0;
     S.costs=S.costs.filter(c=>c.src!=='kB'&&c.src!=='dif');
     (D.paid.rreshta||[]).slice(0,-1).forEach(v=>{if(v>0)S.costs.splice(2,0,{name:'Tarifë doganore (kutia B)',amount:v,col:'P',src:'kB'});});
-    if(!S.groups.some(g=>g.lines.some(l=>!isEmpty(l))))S.groups=[];
+    if(!S.groups.some(g=>g.lines.some(l=>!isEmpty(l))))S.groups=[];}
     const n=addExporterGroups();
-    if(ORIG_OK){try{await window.kosto.savePdf(S.key,bytes);S.hasPdf=true;}catch(e){console.error(e);}}
+    let pErr='';if(ORIG_OK){try{await window.kosto.savePdf(S.key,bytes);S.hasPdf=true;}catch(e){console.error(e);pErr=`<div class="msg w">PDF-ja origjinale nuk u ruajt: ${esc(whyErr(e))}. Ngarkoje përsëri më vonë.</div>`;}}
     save();
     const inv=A.kind.map((k,i)=>k!=='decl'&&!dPg.includes(i)?i:-1).filter(i=>i>=0);
-    const mMsg=manual?`<div class="msg w"><b>Deklarata doganore nuk u njoh</b> (PDF e skanuar ose jo e qartë). Plotëso kutitë me dorë te "1. Deklarata doganore"${S.hasPdf?' (me butonin "Shiko deklaratën origjinale" e ke PDF-në para syve)':''}.</div>`:'';
-    if(manual){$('pdfMsg').innerHTML=mMsg;renderAll();goTab('tDecl');
+    const mMsg=closed+pErr+(keep?(pErr?'':'<div class="msg o">PDF-ja u ruajt si origjinalja e deklaratës së hapur.</div>'):manual?`<div class="msg w"><b>Deklarata doganore nuk u njoh</b> (PDF e skanuar ose jo e qartë). Plotëso kutitë me dorë te "1. Deklarata doganore"${S.hasPdf?' (me butonin "Shiko deklaratën origjinale" e ke PDF-në para syve)':''}.</div>`:'');
+    if(manual){$('pdfMsg').innerHTML=mMsg;renderAll();goTab('tDekl');
       if(pre&&pre.length>1){const tx=A.kind.map((k,i)=>k==='text'?i:-1).filter(i=>i>=0);await readInvoicePages(A,tx.concat(pre.map(o=>o.page-1)),f.name,null,pre);const nw=PEND.filter(r=>!r.err&&r.lines.length).length;
         $('pdfMsg').innerHTML=mMsg+(nw?`<div class="msg o">U lexuan ${nw} fatura; i gjen te "2. Faturat" për kontroll.</div>`:'');renderPend();}
       return;}
-    $('pdfMsg').innerHTML=`<div class="msg o">U lexua: ${esc(f.name)}. ${n?'U krijuan '+n+' faturat sipas eksportuesve te "Faturat".':''}${S.hasPdf?' PDF-ja origjinale u ruajt.':''}${inv.length?' Ka edhe '+inv.length+' faqe faturash, po i lexoj…':''}</div>`;
+    $('pdfMsg').innerHTML=closed+pErr+`<div class="msg o">U lexua: ${esc(f.name)}. ${n?'U krijuan '+n+' faturat sipas eksportuesve te "Faturat".':''}${S.hasPdf&&!pErr?' PDF-ja origjinale u ruajt.':''}${inv.length?' Ka edhe '+inv.length+' faqe faturash, po i lexoj…':''}</div>`;
     renderAll();
     if(inv.length){const before=PEND.length;await readInvoicePages(A,inv,f.name,$('pdfMsg'),pre);
       const nw=PEND.slice(before);const got=nw.filter(r=>!r.err&&r.lines.length).length;const er=nw.find(r=>r.err);
-      $('pdfMsg').innerHTML=got?`<div class="msg o">U lexua deklarata dhe ${got} fatura nga ${inv.length} faqet e tjera. Kontrolloji te "2. Faturat" dhe kliko "Shto".</div>`
-        :`<div class="msg w">U lexua deklarata. Faturat në ${inv.length} faqet e tjera nuk u lexuan${er?': '+(er.err.includes('<a ')?er.err:esc(er.err)):'. Plotësoji me dorë te "2. Faturat".'}</div>`;
+      $('pdfMsg').innerHTML=closed+pErr+(got?`<div class="msg o">U lexua deklarata dhe ${got} fatura nga ${inv.length} faqet e tjera. Kontrolloji te "2. Faturat" dhe kliko "Shto".</div>`
+        :`<div class="msg w">U lexua deklarata. Faturat në ${inv.length} faqet e tjera nuk u lexuan${er?': '+(er.err.includes('<a ')?er.err:esc(er.err)):'. Plotësoji me dorë te "2. Faturat".'}</div>`);
       if(nw.length){renderPend();if(got)goTab('tFat');}}
   }catch(err){console.error(err);$('pdfMsg').innerHTML='<div class="msg e">Gabim: '+esc(err.message)+'</div>';}
 }
@@ -1033,10 +1188,10 @@ function renderDecl(){
   if(!D){el.innerHTML='<div class="card mut">Nuk ka deklaratë. Mund të punosh edhe pa të: fut kursin dhe kostot te "Raporti i kostos". <button class="btn sec sm" id="bManD">Plotëso deklaratën me dorë</button></div>';
     $('bManD').onclick=()=>{S.decl=manualDecl();S.decl.file='me dorë';save();renderAll();};return;}
   const h=D.header,tx=declTaxes();
-  const F=(k,l,t)=>`<div><label>${l}</label><input data-h="${k}" ${t?'type="number" step="any" class="n"':''} value="${esc(h[k]??'')}"></div>`;
+  const F=(k,l,t)=>`<div><label>${l}</label><input data-h="${k}" ${t?'type="number" step="any" class="n"':''} value="${esc(h[k]??'')}">${k==='data'&&h.data&&!pDate(h.data)?'<span class="bad">Shkruaje si 21/11/2026</span>':''}</div>`;
   const paid=D.paid.rreshta||[];
   const M=D.manual;const MF2=(k,l)=>`<div><label>${l}</label><input data-mt="${k}" type="number" step="any" class="n" value="${esc(M[k]??'')}"></div>`;
-  el.innerHTML=`${M?(D.ocr?`<div class="msg w"><b>Deklarata u lexua nga skanimi.</b> Kontrollo kutitë me origjinalin dhe korrigjoji nëse duhet; të gjitha janë të ndryshueshme.${(D.warnings||[]).length?' Kujdes: '+esc(D.warnings.join('; '))+'.':''}</div>`:'<div class="msg w">Deklaratë e plotësuar me dorë: fut vlerat nga kutitë e deklaratës. Taksat më poshtë janë të ndryshueshme.</div>'):''}<div class="card"><h2>Të dhënat e deklaratës <span class="tag">${esc(D.file||'')}</span>${S.hasPdf&&ORIG_OK?` <button class="btn sec sm" id="bOrig">Shiko deklaratën origjinale (PDF)</button>`:''}</h2><div class="kv">
+  el.innerHTML=`${M?(D.ocr?`<div class="msg w"><b>Deklarata u lexua nga skanimi.</b> Kontrollo kutitë me origjinalin dhe korrigjoji nëse duhet; të gjitha janë të ndryshueshme.${(D.warnings||[]).length?' Kujdes: '+esc(D.warnings.join('; '))+'.':''}</div>`:'<div class="msg w">Deklaratë e plotësuar me dorë: fut vlerat nga kutitë e deklaratës. Taksat më poshtë janë të ndryshueshme.</div>'):(D.warnings||[]).length&&!D.warnOk?`<div class="msg w"><b>Kontrollo deklaratën me origjinalin.</b> Kujdes: ${esc(D.warnings.join('; '))}. <button class="btn sm sec" id="bWarn">E kontrollova</button></div>`:''}<div class="card"><h2>Të dhënat e deklaratës <span class="tag">${esc(D.file||'')}</span>${S.hasPdf&&ORIG_OK?` <button class="btn sec sm" id="bOrig">Shiko deklaratën origjinale (PDF)</button>`:''}</h2><div class="kv">
   ${F('id','Nr. i deklaratës')}${F('nr','Referenca (R)')}${F('data','Data')}${F('nipt','NIPT i marrësit')}${F('marresi','Marrësi (k.8)')}
   ${F('monedha','Monedha (k.22)')}${F('totalFature','Totali i faturës (k.22)',1)}${F('kursi','Kursi i këmbimit (k.23)',1)}${F('detajeVlere','Transport deri në kufi, ALL (k.12)',1)}
   ${F('incoterm','Kushtet e lëvrimit (k.20)')}${F('deklaruesi','Deklaruesi')}</div>
@@ -1050,19 +1205,28 @@ function renderDecl(){
   <table style="max-width:640px"><tbody>${(h.eksportuesit||[]).map((e,i)=>`<tr><td style="width:30px">${i+1}</td><td><input class="w" data-ex="${i}" value="${esc(e)}"></td><td><button class="btn del" data-dex="${i}">✕</button></td></tr>`).join('')}</tbody></table>
   <div class="row" style="margin-top:6px"><button class="btn sec" id="bAddEx">+ Shto eksportues</button><span class="mut">Çdo eksportues del vetë si faturë te "Faturat".</span></div></div>`;
   if($('bOrig'))$('bOrig').onclick=()=>showOrig(S.key);
+  if($('bWarn'))$('bWarn').onclick=()=>{D.warnOk=true;save();renderDecl();};
   el.querySelectorAll('input[data-mt]').forEach(i=>i.addEventListener('change',()=>{M[i.dataset.mt]=toN(i.value);
     if(i.dataset.mt==='kb'){S.costs=S.costs.filter(c=>c.src!=='kB'&&!(!c.src&&/^Tarifë doganore/i.test(c.name||'')));if(M.kb)S.costs.splice(2,0,{name:'Tarifë doganore (kutia B)',amount:M.kb,col:'P',src:'kB'});}
-    save();renderAll();}));
-  el.querySelectorAll('input[data-h]').forEach(i=>i.addEventListener('change',()=>{const k=i.dataset.h;h[k]=i.type==='number'?toN(i.value):i.value;
-    if(k==='kursi')S.kursi=h.kursi;if(k==='monedha')S.monedha=h.monedha;if(k==='detajeVlere'){const c=S.costs.find(c=>c.src==='k12');if(c)c.amount=h.detajeVlere;}save();renderAll();}));
+    save();soon(renderAll);}));
+  el.querySelectorAll('input[data-h]').forEach(i=>i.addEventListener('change',()=>{const k=i.dataset.h;h[k]=i.type==='number'?toN(i.value):k==='data'&&dateOf(i.value)?dmy(dateOf(i.value)):i.value;
+    if(k==='kursi')S.kursi=h.kursi;if(k==='monedha')S.monedha=h.monedha;if(k==='detajeVlere'){const c=S.costs.find(c=>c.src==='k12');if(c)c.amount=h.detajeVlere;}save();soon(renderAll);}));
   el.querySelectorAll('[data-ex]').forEach(i=>i.addEventListener('change',()=>{const old=h.eksportuesit[i.dataset.ex];
-    if(renameSup(old,i.value)){addExporterGroups();save();renderPend();}renderAll();}));
+    if(renameSup(old,i.value)){addExporterGroups();save();soon(renderPend);}soon(renderAll);}));
   el.querySelectorAll('[data-dex]').forEach(b=>b.addEventListener('click',()=>{h.eksportuesit.splice(b.dataset.dex,1);save();renderDecl();}));
-  $('bAddEx').addEventListener('click',()=>{(h.eksportuesit=h.eksportuesit||[]).push('EKSPORTUES I RI');addExporterGroups();save();renderAll();});
+  $('bAddEx').addEventListener('click',()=>{(h.eksportuesit=h.eksportuesit||[]).push(freeName('EKSPORTUES I RI'));addExporterGroups();save();renderAll();});
 }
 
 /* ---------- 2. FATURAT ---------- */
-$('bAddGrp').addEventListener('click',()=>{S.groups.push({name:'FURNITOR I RI',inv:'',lines:[blankLine(),blankLine(),blankLine()]});save();renderFat();});
+// emër i lirë për një furnitor të ri (dy emra të njëjtë do të riemërtoheshin bashkë)
+const freeName=b=>{const L=pendNames();let n=b,i=2;while(L.some(x=>same(x,n)))n=b+' '+i++;return n;};
+$('bAddGrp').addEventListener('click',()=>{S.groups.push({name:freeName('FURNITOR I RI'),inv:'',lines:[blankLine(),blankLine(),blankLine()]});save();renderFat();});
+const delB=(gi,li)=>`<button class="btn del" data-dl="${gi}-${li}" title="Fshi">✕</button>`;
+function lineRow(g,gi,l,li,dm){const IL=invList(g);const v=toN(l.qty)*toN(l.price);const pick=dm&&dm.mode==='pick'&&li!==dm.l&&!isEmpty(l);
+  return `<tr class="${dm&&dm.l===li?'drop':''}"><td>${mkList(g).length>1&&!isEmpty(l)?`<select class="linv" data-g="${gi}" data-l="${li}" data-f="inv" title="Fatura e këtij artikulli"><option value="">nr?</option>${IL.map(n=>`<option ${n===l.inv?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}${pick?`<label class="pk"><input type="checkbox" data-dp="${li}" ${dm.sel[li]?'checked':''}></label>`:''}<input class="w" data-g="${gi}" data-l="${li}" data-f="prod" value="${esc(l.prod)}"></td>
+      <td class="n"><div class="qu"><input class="n" type="number" step="any" data-g="${gi}" data-l="${li}" data-f="qty" value="${esc(l.qty)}">${umSel(`data-g="${gi}" data-l="${li}" data-f="um" title="Njësia"`,umOf(l))}</div></td>
+      <td class="n"><input class="n" type="number" step="any" data-g="${gi}" data-l="${li}" data-f="price" value="${l.price===''||l.price==null?'':esc(+(+toN(l.price)).toFixed(4))}"></td>
+      <td class="n" data-tot="${gi}-${li}">${v?fmt(v):''}</td><td>${li<g.lines.length-1?delB(gi,li):''}</td></tr>`;}
 function renderFat(){
   addExporterGroups();ensureTrailing();
   const el=$('fatView');
@@ -1072,17 +1236,12 @@ function renderFat(){
     html+=`<div class="card"><div class="row" style="margin-bottom:8px"><label class="supn">Eksportuesi <input class="w" style="width:360px;font-weight:600" data-gn="${gi}" value="${esc(g.name)}" title="Kliko dhe shkruaj për ta ndryshuar emrin"></label>
       <input style="width:160px" placeholder="Nr. fature" data-g="${gi}" data-f="inv" value="${esc(g.inv||'')}">
       <span style="flex:1"></span><button class="btn del" data-dg="${gi}">Fshi faturën</button></div>
-      <div class="row mkrow">${(invList(g).length?invList(g):['']).map(nr=>`<label>Fitimi${nr?' për faturën <b>'+esc(nr)+'</b>':''}: ${mkSel(`data-gmk="${gi}" data-nr="${esc(nr)}"`,g.mk&&g.mk[nr]!=null?g.mk[nr]:null)}</label>`).join('')}</div>
+      <div class="row mkrow">${mkList(g).map((nr,i)=>`<label>Fitimi${nr?' për faturën <b>'+esc(nr)+'</b>':i?' për rreshtat pa numër fature':''}: ${mkSel(`data-gmk="${gi}" data-nr="${esc(nr)}"`,g.mk&&g.mk[nr]!=null?g.mk[nr]:null)}</label>`).join('')}</div>
       ${g.vat||g.adresa||(g.fat&&g.fat.length)?`<div class="supd mut" style="margin:-2px 0 8px">${g.vat?'P.IVA/VAT: <b>'+esc(g.vat)+'</b> · ':''}${g.adresa?esc(g.adresa)+' · ':''}${(g.fat||[]).map(x=>`Fatura ${esc(x.nr)}${x.data?' ('+esc(x.data)+')':''}${x.total!=null?': <b>'+fmt(x.total)+'</b>':''}`).join(' · ')}</div>`:''}
+      ${oldInv(g)?(([o,n])=>`<div class="msg w">Numri i faturës u ndryshua në <b>${esc(n)}</b>, por artikujt kanë ende numrin <b>${esc(o)}</b>, prandaj fitimi i vendosur për ${esc(n)} nuk vlen për ta. <button class="btn sm" data-oi="${gi}">Kaloji artikujt te ${esc(n)}</button></div>`)(oldInv(g)):''}
       <table class="a4t ed"><colgroup><col style="width:50%"><col style="width:17%"><col style="width:13%"><col style="width:16%"><col style="width:4%"></colgroup><thead><tr><th>A</th><th>B</th><th>C</th><th>D</th><th></th></tr><tr class="hl"><th>PRODUKTI</th><th class="n">SASI / NJËSIA</th><th class="n">CMIM/${curName()}</th><th class="n">TOTAL/${curName()}</th><th></th></tr></thead><tbody>`;
     const dm=DEL&&DEL.g===gi?DEL:null;
-    g.lines.forEach((l,li)=>{const v=toN(l.qty)*toN(l.price);tq+=toN(l.qty);tv+=v;
-      const pick=dm&&dm.mode==='pick'&&li!==dm.l&&!isEmpty(l);
-      const IL=invList(g);
-      html+=`<tr class="${dm&&dm.l===li?'drop':''}"><td>${IL.length>1&&!isEmpty(l)?`<select class="linv" data-g="${gi}" data-l="${li}" data-f="inv" title="Fatura e këtij artikulli"><option value="">nr?</option>${IL.map(n=>`<option ${n===l.inv?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}${pick?`<label class="pk"><input type="checkbox" data-dp="${li}" ${dm.sel[li]?'checked':''}></label>`:''}<input class="w" data-g="${gi}" data-l="${li}" data-f="prod" value="${esc(l.prod)}"></td>
-      <td class="n"><div class="qu"><input class="n" type="number" step="any" data-g="${gi}" data-l="${li}" data-f="qty" value="${esc(l.qty)}">${umSel(`data-g="${gi}" data-l="${li}" data-f="um" title="Njësia"`,umOf(l))}</div></td>
-      <td class="n"><input class="n" type="number" step="any" data-g="${gi}" data-l="${li}" data-f="price" value="${l.price===''||l.price==null?'':esc(+(+toN(l.price)).toFixed(4))}"></td>
-      <td class="n" data-tot="${gi}-${li}">${v?fmt(v):''}</td><td>${li<g.lines.length-1?`<button class="btn del" data-dl="${gi}-${li}" title="Fshi">✕</button>`:''}</td></tr>`;});
+    g.lines.forEach((l,li)=>{tq+=toN(l.qty);tv+=toN(l.qty)*toN(l.price);html+=lineRow(g,gi,l,li,dm);});
     html+=`<tr class="sub"><td>Totali</td><td class="n" data-gq="${gi}">${fmt(tq)}</td><td></td><td class="n" data-gv="${gi}">${fmt(tv)}</td><td></td></tr></tbody></table>`;
     if(dm){const l=g.lines[dm.l];const v=toN(l.qty)*toN(l.price);
       html+=dm.mode==='pick'?`<div class="delp">Zgjidh artikujt që marrin vlerën <b>${fmt(v)}</b> të "${esc(l.prod||'rreshti')}" (shëno kutitë majtas), pastaj: <button class="btn" data-dx="apply">Fshi dhe shpërndaje te të zgjedhurit</button><button class="btn sec" data-dx="cancel">Anulo</button></div>`
@@ -1091,21 +1250,23 @@ function renderFat(){
   const tv=S.groups.flatMap(g=>g.lines).reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);const kt=S.decl?S.decl.header.totalFature:null;
   html+=`<div class="card" id="grandTot"><b>Totali i faturave: ${fmt(tv)} ${esc(S.monedha)}</b>${kt?` · Deklarata (k.22): ${fmt(kt)} · Diferenca: <span style="color:${Math.abs(tv-kt)<1?'var(--ok)':'var(--bad)'}">${fmt(tv-kt)}</span>`:''}</div>`;
   el.innerHTML=html;
-  el.querySelectorAll('[data-f]').forEach(i=>{
-    const upd=()=>{const g=S.groups[i.dataset.g];const f=i.dataset.f;
-      if(i.dataset.l==null)g[f]=i.value;else{const l=g.lines[i.dataset.l];l[f]=(f==='qty'||f==='price')?(i.value===''?'':toN(i.value)):i.value;}save();};
-    i.addEventListener('input',()=>{upd();
-      if(i.dataset.l!=null&&+i.dataset.l===S.groups[i.dataset.g].lines.length-1&&i.value!==''){
-        const pos=i.type==='number'?null:i.selectionStart;const key=`[data-g="${i.dataset.g}"][data-l="${i.dataset.l}"][data-f="${i.dataset.f}"]`;
-        renderFat();const n=document.querySelector(key);if(n){n.focus();if(pos!=null)n.setSelectionRange(pos,pos);}}});
-    i.addEventListener('change',()=>{upd();updTotals();});});
-  el.querySelectorAll('[data-gn]').forEach(i=>i.addEventListener('change',()=>{if(renameSup(S.groups[i.dataset.gn].name,i.value)){save();renderPend();}renderAll();}));
+  const wire=root=>{root.querySelectorAll('[data-f]').forEach(i=>{const g=S.groups[i.dataset.g],f=i.dataset.f,li=i.dataset.l==null?null:+i.dataset.l;
+      const upd=()=>{if(li==null)g[f]=i.value;else g.lines[li][f]=(f==='qty'||f==='price')?(i.value===''?'':toN(i.value)):i.value;save();};
+      i.addEventListener('input',()=>{upd();
+        // rreshti i fundit u plotësua: shtohet një i ri poshtë, pa e prekur kutinë ku po shkruhet
+        if(li!=null&&li===g.lines.length-1&&!isEmpty(g.lines[li])){g.lines.push(blankLine());const tr=i.closest('tr'),td=tr.lastElementChild;td.innerHTML=delB(i.dataset.g,li);
+          tr.insertAdjacentHTML('afterend',lineRow(g,+i.dataset.g,g.lines[li+1],li+1,null));wire(td);wire(tr.nextElementSibling);}});
+      i.addEventListener('change',()=>{upd();updTotals();if(f==='inv'&&li==null){invEdited(g,i.defaultValue,i.value);save();}
+        if(f==='inv'||(li!=null&&mkList(g).length>1&&!i.closest('tr').querySelector('.linv')))soon(renderFat);});});
+    root.querySelectorAll('[data-dl]').forEach(b=>b.addEventListener('click',()=>{const [g,l]=b.dataset.dl.split('-').map(Number);const ln=S.groups[g].lines[l];
+      if(!(toN(ln.qty)*toN(ln.price))||S.groups[g].lines.filter(x=>!isEmpty(x)).length<2){S.groups[g].lines.splice(l,1);DEL=null;save();renderFat();return;}
+      DEL={g,l,mode:'ask',sel:{}};renderFat();}));};
+  wire(el);
+  el.querySelectorAll('[data-gn]').forEach(i=>i.addEventListener('change',()=>{if(renameSup(S.groups[i.dataset.gn].name,i.value))save();soon(renderPend);soon(renderAll);}));
   el.querySelectorAll('[data-dg]').forEach(b=>b.addEventListener('click',()=>{if(confirm('Fshi faturën "'+S.groups[b.dataset.dg].name+'"?')){const g=S.groups.splice(b.dataset.dg,1)[0];if(S.decl)S.decl.header.eksportuesit=exporters().filter(e=>!same(e,g.name));save();renderFat();}}));
-  el.querySelectorAll('[data-dl]').forEach(b=>b.addEventListener('click',()=>{const [g,l]=b.dataset.dl.split('-').map(Number);const ln=S.groups[g].lines[l];
-    if(!(toN(ln.qty)*toN(ln.price))||S.groups[g].lines.filter(x=>!isEmpty(x)).length<2){S.groups[g].lines.splice(l,1);DEL=null;save();renderFat();return;}
-    DEL={g,l,mode:'ask',sel:{}};renderFat();}));
   el.querySelectorAll('[data-gmk]').forEach(i=>i.addEventListener('change',()=>{const g=S.groups[i.dataset.gmk];const nr=i.dataset.nr;g.mk=g.mk||{};const v=mkRead(i);
-    if(v==null)delete g.mk[nr];else g.mk[nr]=v;save();renderFat();}));
+    if(v!=null)g.mk[nr]=v;else if(!nr&&invList(g).length)g.mk['']='';else delete g.mk[nr];save();soon(renderFat);}));
+  el.querySelectorAll('[data-oi]').forEach(b=>b.addEventListener('click',()=>{const g=S.groups[b.dataset.oi],o=oldInv(g);if(o)renameInv(g,o[0],o[1]);save();renderFat();}));
   el.querySelectorAll('[data-dp]').forEach(i=>i.addEventListener('change',()=>{DEL.sel[i.dataset.dp]=i.checked;}));
   el.querySelectorAll('[data-dx]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.dx;const g=S.groups[DEL.g];const L=g.lines;const ln=L[DEL.l];const v=toN(ln.qty)*toN(ln.price);
     if(a==='cancel'){DEL=null;renderFat();return;}
@@ -1136,8 +1297,9 @@ const pendNames=()=>[...new Set([...exporters(),...S.groups.map(g=>g.name)])];
 async function readInvoicePages(A,idx,fname,msgEl,pre){
   const names=pendNames();const key0=S.key;
   const tIdx=idx.filter(i=>A.kind[i]==='text'),sIdx=idx.filter(i=>A.kind[i]==='scan');
-  if(tIdx.length){const r=parseInvoiceTokens(tIdx.map(i=>A.pages[i]),names);r.file=fname;r.lines.forEach(l=>{l.um=unitGuess(l.unit);Object.assign(l,splitProd(l.prod));});
-    if(r.lines.length)PEND.push(r);else if(!sIdx.length)PEND.push({file:fname,lines:[]});}
+  if(tIdx.length){const P=tIdx.map(i=>A.pages[i]);const L=splitInvoicePages(P,names).map(ix=>{const r=parseInvoiceTokens(ix.map(i=>P[i]),names);r.file=fname;r.lines.forEach(l=>{l.um=unitGuess(l.unit);Object.assign(l,splitProd(l.prod));});return r;});
+    // fatura me numër ose eksportues, por pa rreshta të lexuar, del si njoftim që të mos harrohet
+    const ok=L.some(r=>r.lines.length);PEND.push(...L.filter(r=>r.lines.length||(ok&&r.nr&&r.supplier)));if(!ok&&!sIdx.length)PEND.push({file:fname,lines:[]});}
   if(!sIdx.length)return;
   if(!OCR_OK&&!pre){PEND.push({file:fname,lines:[],err:'Faturat në këtë PDF janë të skanuara (foto). Leximi i tyre kërkon versionin e ri të app-it: '+NEW_SETUP_TXT});return;}
   const out=pre||await ocrPages(A,sIdx,msgEl,'faturat e skanuara');if(!out)return;
@@ -1184,12 +1346,11 @@ async function showOrig(key){
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(b)}).promise;const B=ov.querySelector('#ovB');B.innerHTML='';
   for(let p=1;p<=doc.numPages;p++){const c=await pageCanvas(doc,p);const im=document.createElement('img');im.src=c.toDataURL('image/jpeg',0.9);im.className='ovp';B.appendChild(im);c.width=c.height=0;}
 }
-function renderPend(){const el=$('invPrev');PEND.forEach(r=>(r.lines||[]).forEach(l=>{if(!l.act)l.act=l.ok===false?'drop':PACK_RE.test((l.desc||'')+' '+(l.prod||''))?'spread':'art';if(!l.o0){lineK0(l);l.o0=memVals(l);}}));const names=[...new Set([...exporters(),...S.groups.map(g=>g.name)])];
+function renderPend(){const el=$('invPrev');PEND.forEach(r=>{setK0(r);(r.lines||[]).forEach(l=>{if(!l.act)l.act=l.ok===false?'drop':PACK_RE.test((l.desc||'')+' '+(l.prod||''))?'spread':'art';if(!l.o0)l.o0=memVals(l);});});const names=pendNames();
   const okN=PEND.filter(r=>!r.err&&r.lines.length).length;
   el.innerHTML=(okN>1?`<div class="card row" style="border-color:#93b4ff"><b>${okN} fatura të lexuara nga PDF.</b> Kontrolloji, ndrysho çfarë duhet, pastaj:<button class="btn" id="bAddAll">Shto të gjitha te faturat</button></div>`:'')+PEND.map((r,ri)=>{
-    if(r.err||!r.lines.length)return `<div class="card"><div class="msg e" style="margin:0">${esc(r.file)}${r.supplier?' · '+esc(r.supplier):''}: ${r.err?(r.err.includes('<a ')?r.err:esc(r.err)):r.ocrNone||r.ocr?'Nuk u gjetën rreshta produktesh në faqet e skanuara. Plotësoje me dorë.':'Nuk u gjetën rreshta produktesh (sasi × çmim = total). Plotësoje me dorë.'} <button class="btn ghost" data-px="${ri}">Mbyll</button></div></div>`;
+    if(r.err||!r.lines.length)return `<div class="card"><div class="msg e" style="margin:0">${esc(r.file)}${r.supplier?' · '+esc(r.supplier):''}${r.nr?' · nr. '+esc(r.nr):''}: ${r.err?(r.err.includes('<a ')?r.err:esc(r.err)):r.ocrNone||r.ocr?'Nuk u gjetën rreshta produktesh në faqet e skanuara. Plotësoje me dorë.':'Nuk u gjetën rreshta produktesh (sasi × çmim = total). Plotësoje me dorë.'} <button class="btn ghost" data-px="${ri}">Mbyll</button></div></div>`;
     const f=r.applyAdj&&r.adj?(1-r.adj/100):1;
-    r.lines.forEach(l=>lineK0(l));
     const sugs=r.lines.map(l=>memSug(r,l));const nSug=sugs.filter(Boolean).length;
     r.lines.forEach(l=>{if(!l.act)l.act=l.ok===false?'drop':PACK_RE.test((l.desc||'')+' '+(l.prod||''))?'spread':'art';if(l.rcv==null)l.rcv=true;});
     const sel=r.lines.filter(l=>l.act!=='drop').reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
@@ -1210,26 +1371,32 @@ function renderPend(){const el=$('invPrev');PEND.forEach(r=>(r.lines||[]).forEac
       <p>Shuma e artikujve të zgjedhur: <b>${fmt(sel)}</b>${f!==1?` · me rregullim: <b>${fmt(sel*f)}</b>`:''}${r.total?` · Vlera totale e faturës: <b>${fmt(r.total)}</b> <span style="color:${Math.abs(sel*f-r.total)<0.05?'var(--ok)':'var(--warn)'}">${Math.abs(sel*f-r.total)<0.05?'✔ përputhet':'⚠ dif. '+fmt(sel*f-r.total)+(r.adj&&!r.applyAdj?' (zbritja e pagesës, shiko më lart)':' (kontrollo transport, zbritje ose rreshta të humbur)')}</span>`:''}</p>
       <div class="row"><button class="btn" data-pa="${ri}">Shto te faturat</button><button class="btn sec" data-px="${ri}">Anulo</button></div></div>`;}).join('');
   el.querySelectorAll('[data-px]').forEach(b=>b.addEventListener('click',()=>{PEND.splice(b.dataset.px,1);renderPend();}));
-  el.querySelectorAll('[data-ps]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.ps].supplier=i.value;renderPend();}));
-  el.querySelectorAll('[data-pq]').forEach(i=>i.addEventListener('change',()=>{const r=PEND[i.dataset.pq];const v=i.value.trim();if(!v){renderPend();return;}
+  el.querySelectorAll('[data-ps]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.ps].supplier=i.value;soon(renderPend);}));
+  el.querySelectorAll('[data-pq]').forEach(i=>i.addEventListener('change',()=>{const r=PEND[i.dataset.pq];const v=i.value.trim();if(!v){soon(renderPend);return;}
     const ex=names.find(n=>same(n,v));
     if(ex&&!(r.supplier&&same(ex,r.supplier)))r.supplier=ex; // emër që ekziston: fatura kalon te ai eksportues
-    else if(r.supplier&&names.some(n=>same(n,r.supplier))){renameSup(r.supplier,v);save();renderAll();}
+    else if(r.supplier&&names.some(n=>same(n,r.supplier))){renameSup(r.supplier,v);save();soon(renderAll);}
     else r.supplier=v;
-    renderPend();}));
+    soon(renderPend);}));
   el.querySelectorAll('[data-pn]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pn].nr=i.value;}));
-  el.querySelectorAll('[data-pc]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pc.split('-');const l=PEND[a].lines[b];l.act=i.value;l.ok=i.value!=='drop';renderPend();}));
-  el.querySelectorAll('[data-pr]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pr.split('-');PEND[a].lines[b].rcv=i.checked;renderPend();}));
-  el.querySelectorAll('[data-pk]').forEach(i=>i.addEventListener('change',()=>{const r=PEND[i.dataset.pk];const k=i.dataset.k;r[k]=k==='total'?(i.value===''?null:toN(i.value)):i.value;if(k==='total')renderPend();}));
-  el.querySelectorAll('[data-pl]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pl.split('-');const k=i.dataset.k;PEND[a].lines[b][k]=['prod','kod','desc','fmt'].includes(k)?i.value:toN(i.value);renderPend();}));
+  el.querySelectorAll('[data-pc]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pc.split('-');const l=PEND[a].lines[b];l.act=i.value;l.ok=i.value!=='drop';soon(renderPend);}));
+  el.querySelectorAll('[data-pr]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pr.split('-');PEND[a].lines[b].rcv=i.checked;soon(renderPend);}));
+  el.querySelectorAll('[data-pk]').forEach(i=>i.addEventListener('change',()=>{const r=PEND[i.dataset.pk];const k=i.dataset.k;r[k]=k==='total'?(i.value===''?null:toN(i.value)):i.value;if(k==='total')soon(renderPend);}));
+  el.querySelectorAll('[data-pl]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pl.split('-');const k=i.dataset.k;PEND[a].lines[b][k]=['prod','kod','desc','fmt'].includes(k)?i.value:toN(i.value);soon(renderPend);}));
   el.querySelectorAll('[data-sa]').forEach(b=>b.addEventListener('click',()=>{const [a,c]=b.dataset.sa.split('-');const r=PEND[a],l=r.lines[c];const sg=memSug(r,l);if(sg)memApply(l,sg.rec);renderPend();}));
   el.querySelectorAll('[data-si]').forEach(b=>b.addEventListener('click',()=>{const [a,c]=b.dataset.si.split('-');PEND[a].lines[c].sugIgn=true;renderPend();}));
   el.querySelectorAll('[data-sall]').forEach(b=>b.addEventListener('click',()=>{const r=PEND[b.dataset.sall];r.lines.forEach(l=>{const sg=memSug(r,l);if(sg)memApply(l,sg.rec);});renderPend();}));
-  el.querySelectorAll('[data-pmk]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pmk].mk=mkRead(i);renderPend();}));
+  el.querySelectorAll('[data-pmk]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pmk].mk=mkRead(i);soon(renderPend);}));
   el.querySelectorAll('[data-pu]').forEach(i=>i.addEventListener('change',()=>{const [a,b]=i.dataset.pu.split('-');PEND[a].lines[b].um=i.value;}));
-  el.querySelectorAll('[data-pj]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pj].applyAdj=i.checked;renderPend();}));
-  const addOne=r=>{memLearn(r);const name=r.supplier||('FATURË '+(r.nr||r.file));let g=S.groups.find(x=>same(x.name,name));
+  el.querySelectorAll('[data-pj]').forEach(i=>i.addEventListener('change',()=>{PEND[i.dataset.pj].applyAdj=i.checked;soon(renderPend);}));
+  const addOne=(r,old)=>{memLearn(r);
+    // old = e njëjta faturë e shtuar më parë: rreshtat e saj hiqen dhe të rinjtë zënë vendin e tyre
+    let at=-1;if(old){r.supplier=old.g.name;r.nr=old.nr;const L=old.g.lines.filter(l=>!isEmpty(l));at=L.indexOf(old.rows[0]);old.g.lines=L.filter(l=>!old.rows.includes(l));}
+    const name=r.supplier||('FATURË '+(r.nr||r.file));let g=old?old.g:S.groups.find(x=>same(x.name,name));
     if(!g){g={name,inv:'',lines:[]};S.groups.push(g);}
+    // rreshtat që janë në grup mbajnë numrin dhe fitimin e tyre kur shtohet një faturë tjetër
+    const has=g.lines.some(l=>!isEmpty(l)&&!l.inv),L0=invList(g);if(has&&L0.length===1&&nk(L0[0])!==nk(r.nr))g.lines.forEach(l=>{if(!isEmpty(l))l.inv=lineInv(g,l);});
+    if((r.nr?has&&!L0.length:L0.length)&&!(g.mk&&g.mk['']!=null))(g.mk=g.mk||{})['']='';
     g.lines=g.lines.filter(l=>!isEmpty(l));const f=r.applyAdj&&r.adj?(1-r.adj/100):1;
     const pn=l=>l.desc!=null?[l.kod,l.desc,l.fmt].filter(x=>String(x||'').trim()).join(' '):l.prod;
     const keep=r.lines.filter(l=>(l.act||'art')==='art');
@@ -1240,37 +1407,49 @@ function renderPend(){const el=$('invPrev');PEND.forEach(r=>(r.lines||[]).forEac
     if(spV)spreadInto(nl,spV,idx);
     // totali i faturës mbyllet gjithmonë me diferencë zero
     const gross=r.lines.filter(l=>l.act!=='drop').reduce((s,l)=>s+toN(l.qty)*toN(l.price),0);
-    closeTo(nl,idx,r.applyAdj&&r.total?toN(r.total):+(gross*f).toFixed(2));
-    g.lines.push(...nl);
-    if(r.nr)g.inv=g.inv?(String(g.inv).includes(r.nr)?g.inv:g.inv+', '+r.nr):r.nr;
+    const rest=nl.reduce((s,l,i)=>idx.includes(i)?s:s+l.qty*l.price,0);
+    closeTo(nl,idx,(r.applyAdj&&r.total?toN(r.total):+(gross*f).toFixed(2))-rest);
+    g.lines.splice(at<0?g.lines.length:at,0,...nl);
+    if(r.nr)g.inv=g.inv?(invSplit(g.inv).includes(r.nr)?g.inv:g.inv+', '+r.nr):r.nr;
     if(r.vat&&!g.vat)g.vat=r.vat;if(r.adresa&&!g.adresa)g.adresa=r.adresa;
     g.fat=(g.fat||[]).filter(x=>x.nr!==r.nr).concat([{nr:r.nr||'',data:r.data||'',total:r.total!=null?toN(r.total):null}]);return name;};
-  el.querySelectorAll('[data-pa]').forEach(b=>b.addEventListener('click',()=>{const name=addOne(PEND[b.dataset.pa]);
-    PEND.splice(b.dataset.pa,1);save();renderPend();renderFat();
-    $('fatMsg').innerHTML=`<div class="msg o">Fatura u shtua te "${esc(name)}". Rreshtat mund t'i ndryshosh më poshtë, ruhen vetë.</div>`;}));
-  if($('bAddAll'))$('bAddAll').addEventListener('click',()=>{const ok=PEND.filter(r=>!r.err&&r.lines.length);ok.forEach(addOne);PEND=PEND.filter(r=>!ok.includes(r));save();renderPend();renderFat();
-    $('fatMsg').innerHTML=`<div class="msg o">U shtuan ${ok.length} fatura. Rreshtat mund t'i ndryshosh më poshtë, ruhen vetë.</div>`;});
+  el.querySelectorAll('[data-pa]').forEach(b=>b.addEventListener('click',async()=>{const r=PEND[b.dataset.pa];let d=dupInv(r);
+    if(d){const a=await askUser(`Fatura ${r.nr} është shtuar më parë`,`<p>Te "${esc(d.g.name)}" kjo faturë ka ${d.rows.length} artikuj, me vlerë ${fmt(d.rows.reduce((s,l)=>s+toN(l.qty)*toN(l.price),0))} ${esc(S.monedha)}.</p>`,[['z','Zëvendësoje'],['s','Shtoje edhe një herë'],['','Anulo']]);
+      if(!a||!PEND.includes(r))return;if(a==='s')d=null;}
+    const name=addOne(r,d);PEND=PEND.filter(x=>x!==r);save();renderPend();renderFat();
+    $('fatMsg').innerHTML=`<div class="msg o">Fatura u ${d?'zëvendësua':'shtua'} te "${esc(name)}". Rreshtat mund t'i ndryshosh më poshtë, ruhen vetë.</div>`;}));
+  if($('bAddAll'))$('bAddAll').addEventListener('click',async()=>{const ok=PEND.filter(r=>!r.err&&r.lines.length);
+    const dup=ok.filter((r,i)=>dupInv(r)||ok.slice(0,i).some(q=>nk(q.nr)&&nk(q.nr)===nk(r.nr)&&(!q.supplier||!r.supplier||same(q.supplier,r.supplier))));let a='z';
+    if(dup.length){a=await askUser(dup.length===1?`Fatura ${dup[0].nr} është shtuar më parë`:`${dup.length} fatura janë shtuar më parë`,`<p>${dup.map(r=>`Nr. ${esc(r.nr)}${r.supplier?' · '+esc(r.supplier):''}`).join('<br>')}</p>`,[['z',dup.length===1?'Zëvendësoje':'Zëvendësoji'],['r','Shto vetëm të rejat'],['','Anulo']]);if(!a)return;}
+    let n=0,z=0;ok.forEach(r=>{if(!PEND.includes(r))return;const d=dupInv(r);if(d&&a==='r')return;addOne(r,d);PEND=PEND.filter(x=>x!==r);if(d)z++;else n++;});save();renderPend();renderFat();
+    $('fatMsg').innerHTML=`<div class="msg o">U shtuan ${n} fatura${z?` dhe u zëvendësuan ${z}`:''}. Rreshtat mund t'i ndryshosh më poshtë, ruhen vetë.</div>`;});
 }
+// fatura me të njëjtin numër te i njëjti eksportues (ose te cilido, kur eksportuesi nuk njihet)
+function dupInv(r){const n=nk(r.nr);if(!n)return null;for(const g of S.groups){if(r.supplier&&!same(g.name,r.supplier))continue;const rows=g.lines.filter(l=>!isEmpty(l)&&nk(lineInv(g,l))===n);if(rows.length)return {g,rows,nr:lineInv(g,rows[0])};}return null;}
 
 /* ---------- Excel import / shabllon ---------- */
 $('bImpX').addEventListener('click',()=>$('fXls').click());
 $('fXls').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const wb=new ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer());
     const cv=c=>{let v=c.value;if(v&&typeof v==='object'){if('result' in v)v=v.result;else if(v.richText)v=v.richText.map(r=>r.text).join('');else if(v.text)v=v.text;}return v;};
-    const groups=[];
-    wb.eachSheet(ws=>{if(/A-H|Deklarata/i.test(ws.name))return;let cur=null,tpl=false;
+    const groups=[];const own=['Kosto','Raporti A4'].every(n=>wb.getWorksheet(n)); // eksporti i vetë app-it: rreshtat merren vetëm nga fleta "Kosto"
+    const umOfFmt=c=>{const m=String(c.numFmt||'').match(/"(m²|copë|kg)"/);return m?{'m²':'M2','copë':'COPË',kg:'KG'}[m[1]]:'M2';};
+    wb.eachSheet(ws=>{if(own?ws.name!=='Kosto':/A-H|Deklarata/i.test(ws.name))return;let cur=null,tpl=false;
       ws.eachRow({includeEmpty:false},row=>{const v=[0,1,2,3,4,5,6,7].map(i=>cv(row.getCell(i+1)));const [A,B,C,Dd,E,Fv,G]=v;const sA=A==null?'':String(A).trim();
         if(/^furnitori$/i.test(sA)){tpl=true;return;}
         if(tpl){if(!B)return;let g=groups.find(x=>same(x.name,sA||'PA FURNITOR'));if(!g){g={name:sA||'PA FURNITOR',inv:Fv?String(Fv):'',lines:[]};groups.push(g);}
-          g.lines.push({prod:String(B),qty:toN(C),price:toN(Dd)});return;}
-        if(typeof B==='string'&&/^\s*SASI/i.test(B)){cur={name:sA||'GRUP',inv:'',lines:[]};groups.push(cur);return;}
-        if(sA&&typeof B==='number'&&typeof C==='number'){if(!cur){cur={name:ws.name,inv:'',lines:[]};groups.push(cur);}cur.lines.push({prod:sA,qty:B,price:C});}});});
+          const nr=Fv==null?'':String(Fv).trim();if(nr&&!invSplit(g.inv).includes(nr))g.inv+=(g.inv?', ':'')+nr;
+          g.lines.push({prod:String(B),qty:toN(C),price:toN(Dd),inv:nr});return;}
+        if(typeof B==='string'&&/^\s*SASI/i.test(B)){const m=sA.match(/^(.*\S)  \((.+)\)$/);cur={name:(m?m[1]:sA)||'GRUP',inv:m?m[2]:'',lines:[]};groups.push(cur);return;}
+        if(sA&&typeof B==='number'&&typeof C==='number'){if(!cur){cur={name:ws.name,inv:'',lines:[]};groups.push(cur);}cur.lines.push({prod:sA,qty:B,price:C,um:umOfFmt(row.getCell(2)),inv:own?String(cv(row.getCell(20))||''):''});}});});
     const g2=groups.filter(g=>g.lines.length);
     if(!g2.length)throw new Error('Nuk u gjet asnjë rresht fature (kolona A = produkti, B = sasia, C = çmimi).');
     const n=g2.reduce((s,g)=>s+g.lines.length,0);
     const hasData=S.groups.some(g=>g.lines.some(l=>!isEmpty(l)));
     if(hasData&&!confirm('Të zëvendësohen faturat ekzistuese? (Anulo = shtoji në fund)'))S.groups.push(...g2);
-    else{S.groups=S.groups.filter(g=>!g.lines.some(l=>!isEmpty(l))&&!g2.some(x=>same(x.name,g.name)));
+    else{// i njëjti eksportues mban P.IVA-n dhe adresën; kur numrat e faturave janë të njëjtë, edhe të dhënat dhe fitimin e tyre
+      g2.forEach(x=>{const o=S.groups.find(g=>same(g.name,x.name));if(!o)return;if(o.vat)x.vat=o.vat;if(o.adresa)x.adresa=o.adresa;if(invList(o).map(nk).sort().join()===invList(x).map(nk).sort().join()){if(o.fat)x.fat=o.fat;if(o.mk)x.mk=o.mk;}});
+      S.groups=S.groups.filter(g=>!g.lines.some(l=>!isEmpty(l))&&!g2.some(x=>same(x.name,g.name)));
       // grupet bosh të eksportuesve mbeten; grupet e importuara me të njëjtin emër i zëvendësojnë
       S.groups=[...g2,...S.groups];}
     save();$('fatMsg').innerHTML=`<div class="msg o">U importuan ${n} rreshta në ${g2.length} fatura nga ${esc(f.name)}.</div>`;renderFat();
@@ -1342,27 +1521,32 @@ function renderRap(){
   renderPanel(C);renderHist(C);
 }
 // ---- historiku i çmimeve ----
-const prodKey=p=>{const t=String(p||'').trim().split(/\s+/);const c=t[0]||'';return /\d/.test(c)&&(/[A-Z\/.]/i.test(c)||c.length>=5)&&!/^\d{2,4}[xX×*]\d{2,4}$/.test(c)&&t.length>1?'K:'+nk(c):'D:'+nk(p);};
-let HIST={sig:'',rows:[]};
+// produkti njihet nga kodi; kodet e shkurtra ose që i kanë disa produkte të së njëjtës deklaratë njihen nga emri i plotë
+const prodCode=p=>{const t=String(p||'').trim().split(/\s+/);const c=t[0]||'';return /\d/.test(c)&&(/[A-Z\/.]/i.test(c)||c.length>=5)&&!/^\d{2,4}[xX×*]\d{2,4}$/.test(c)&&t.length>1&&!weakCode(c)?nk(c):'';};
+function markDup(lines,dup){const m={};lines.forEach(l=>{const c=prodCode(l.prod);if(!c)return;const f=nk(l.prod);if(m[c]&&m[c]!==f)dup.add(c);m[c]=m[c]||f;});return dup;}
+const prodKey=(p,dup)=>{const c=prodCode(p);return c&&!dup.has(c)?'K:'+c:'D:'+nk(p);};
+let HIST={sig:'',rows:[],dup:new Set()};
+// rreshtat e të gjitha deklaratave, me çelësin e produktit; ls = rreshtat e deklaratës së hapur
+async function histRows(ls){const rows=await histIndex(),dup=markDup(ls,new Set(HIST.dup));rows.forEach(x=>{x.pk=prodKey(x.prod,dup);});return {rows,dup};}
 async function histIndex(){if(HIST.at&&Date.now()-HIST.at<10000)return HIST.rows;const list=(await REG.list()).filter(r=>!String(r.key).startsWith('_')&&r.data);
   const sig=list.map(r=>r.key+':'+(r.mtime||0)).sort().join('|');if(sig===HIST.sig)return HIST.rows;
-  const rows=[];const keep=S;
-  try{for(const r of list){S=Object.assign(blank(),r.data,{key:r.key});const h=S.decl?S.decl.header:{};const C=compute();
-    C.lines.forEach(l=>rows.push({key:r.key,pk:prodKey(l.prod),prod:l.prod,sup:S.groups[l.gi]?S.groups[l.gi].name:'',nr:h.nr||'',data:h.data||'',t:pDate(h.data)||r.data._mt||0,B:l.B,um:l.um,C:l.C,J:l.J,G:l.G}));}}
+  const rows=[],dup=new Set();const keep=S;
+  try{for(const r of list){S=fromReg(r.data,r.key);const h=S.decl?S.decl.header:{};const C=compute();markDup(C.lines,dup);
+    C.lines.forEach(l=>rows.push({key:r.key,prod:l.prod,sup:S.groups[l.gi]?S.groups[l.gi].name:'',nr:h.nr||'',data:h.data||'',t:pDate(h.data)||r.data._mt||0,B:l.B,um:l.um,C:l.C,J:l.J,G:l.G}));}}
   finally{S=keep;}
-  HIST={sig,rows,at:Date.now()};return rows;}
+  HIST={sig,rows,dup,at:Date.now()};return rows;}
 async function renderHist(C){const el=$('histView');if(!el)return;if(!C.lines.length){el.innerHTML='';return;}
-  let rows;try{rows=await histIndex();}catch(e){el.innerHTML='';return;}
+  let rows,dup;try{({rows,dup}=await histRows(C.lines));}catch(e){el.innerHTML='';return;}
   const t0=S.decl?pDate(S.decl.header.data):0;const out=[];const seen=new Set();
-  for(const l of C.lines){const pk=prodKey(l.prod);if(seen.has(pk))continue;seen.add(pk);
+  for(const l of C.lines){const pk=prodKey(l.prod,dup);if(seen.has(pk))continue;seen.add(pk);
     const prev=rows.filter(x=>x.pk===pk&&x.key!==S.key&&(!t0||x.t<=t0)).sort((a,b)=>b.t-a.t)[0];
     if(prev&&prev.J>0){const d=(l.J-prev.J)/prev.J*100;if(Math.abs(d)>5)out.push({l,prev,d,pk});}}
   el.innerHTML=out.length?`<div class="msg w" style="margin-top:8px"><b>Ndryshime të kostos mbi 5% krahasuar me deklaratën e mëparshme</b> (kliko një produkt për historikun):
     <table class="a4t hist"><thead><tr class="hl"><th>PRODUKTI</th><th>MË PARË</th><th class="n">CMIM KOSTO më parë</th><th class="n">CMIM KOSTO tani</th><th class="n">NDRYSHIMI</th></tr></thead><tbody>
     ${out.map((o,i)=>`<tr data-hk="${esc(o.pk)}" class="clk"><td>${esc(o.l.prod)}</td><td>R ${esc(o.prev.nr)} · ${esc(o.prev.data)}</td><td class="n">${fmt(o.prev.J)}</td><td class="n">${fmt(o.l.J)}</td><td class="n" style="color:${o.d>0?'var(--bad)':'var(--ok)'}"><b>${o.d>0?'+':''}${fmt(o.d,1)}%</b></td></tr>`).join('')}</tbody></table></div>`:'';
   el.querySelectorAll('[data-hk]').forEach(tr=>tr.addEventListener('click',()=>showHist(tr.dataset.hk)));}
-async function showHist(pk){const rows=(await histIndex()).filter(x=>x.pk===pk).sort((a,b)=>a.t-b.t);
-  const C=compute();const cur=C.lines.filter(l=>prodKey(l.prod)===pk&&!rows.some(x=>x.key===S.key));
+async function showHist(pk){const C=compute();const H=await histRows(C.lines);const rows=H.rows.filter(x=>x.pk===pk).sort((a,b)=>a.t-b.t);
+  const cur=C.lines.filter(l=>prodKey(l.prod,H.dup)===pk&&!rows.some(x=>x.key===S.key));
   const h=S.decl?S.decl.header:{};const all=rows.concat(cur.map(l=>({prod:l.prod,sup:S.groups[l.gi].name,nr:h.nr||'(e hapur)',data:h.data||'',B:l.B,um:l.um,C:l.C,J:l.J,G:l.G})));
   const ov=document.createElement('div');ov.className='ovl';ov.innerHTML=`<div class="ovh"><b>Historiku: ${esc(all.length?all[all.length-1].prod:'')}</b><span style="flex:1"></span><button class="btn" id="hX">Mbyll</button></div>
    <div class="ovb" style="align-items:stretch"><div class="card" style="color:var(--fg,#111)"><table class="a4t"><thead><tr class="hl"><th>DATA</th><th>DEKLARATA</th><th>FURNITORI</th><th class="n">SASI</th><th class="n">CMIM/${curName()}</th><th class="n">CMIM KOSTO</th><th class="n">CMIM SHITJE</th></tr></thead><tbody>
@@ -1405,11 +1589,11 @@ function showRak(k){const C=compute();const r=rakordim(C).find(x=>x.k===k);const
    <div class="msg ${d?'w':'o'}">${d?`Mbetet për t'u ndarë: <b>${fmt(d)}</b> lekë`:'✔ Përputhet me zero diferencë'}</div>
    <div class="row"><button class="btn sec" id="rkS" ${d&&it.some(o=>o.on)?'':'disabled'}>Shpërnda diferencën</button><button class="btn sec" id="rkF">Kthe te formula</button><span style="flex:1"></span><button class="btn" id="rkOk" ${d?'disabled':''}>Ruaj</button></div></div></div>`;
    ov.querySelector('#rkX').onclick=()=>ov.remove();
-   ov.querySelectorAll('[data-ro]').forEach(e=>e.onchange=()=>{it[e.dataset.ro].on=e.checked;draw();});
-   ov.querySelectorAll('[data-rv]').forEach(e=>e.onchange=()=>{it[e.dataset.rv].v=c2(toN(e.value));draw();});
+   ov.querySelectorAll('[data-ro]').forEach(e=>e.onchange=()=>{it[e.dataset.ro].on=e.checked;soon(draw);});
+   ov.querySelectorAll('[data-rv]').forEach(e=>e.onchange=()=>{it[e.dataset.rv].v=c2(toN(e.value));soon(draw);});
    ov.querySelector('#rkS').onclick=()=>{const on=it.filter(o=>o.on);const T=on.reduce((a,o)=>a+o.L,0);const d0=rest();if(!T)return;on.forEach(o=>o.v=c2(o.v+d0*o.L/T));const big=on.reduce((a,o)=>o.L>a.L?o:a);big.v=c2(big.v+rest());draw();};
    ov.querySelector('#rkF').onclick=()=>{if(S.rak){delete S.rak[k];if(!Object.keys(S.rak).length)delete S.rak;}ov.remove();save();renderAll();};
-   ov.querySelector('#rkOk').onclick=()=>{S.rak=S.rak||{};S.rak[k]=Object.fromEntries(it.map(o=>[o.rk,o.v]));S.costs=S.costs.filter(c=>!(c.src==='dif'&&c.col===k));ov.remove();save();renderAll();};};
+   ov.querySelector('#rkOk').onclick=()=>{if(rest())return;S.rak=S.rak||{};S.rak[k]=Object.fromEntries(it.map(o=>[o.rk,o.v]));S.costs=S.costs.filter(c=>!(c.src==='dif'&&c.col===k));ov.remove();save();renderAll();};};
   draw();}
 function renderPanel(C){
   const p=$('panel');const XL=C.XL;
@@ -1430,7 +1614,7 @@ function renderPanel(C){
   <div><h2>Përmbledhje</h2>${sumTbl(C)}${rakHtml(C)}</div></div>`;
   p.querySelectorAll('[data-rak]').forEach(b=>b.addEventListener('click',()=>showRak(b.dataset.rak)));
   p.querySelectorAll('[data-adif]').forEach(b=>b.addEventListener('click',()=>addDif(b.dataset.adif)));
-  const rr=()=>{save();renderRap();};
+  const rr=()=>{save();soon(renderRap);};
   $('pMet').onchange=e=>{S.metoda=e.target.value;rr();};
   $('pK').onchange=e=>{S.kursi=toN(e.target.value);rr();};$('pM').onchange=e=>{S.markup=toN(e.target.value);rr();};
   $('pT').onchange=e=>{S.tvshShitje=toN(e.target.value);rr();};$('pTB').onchange=e=>{S.tvshBlerje=toN(e.target.value);rr();};$('pH').onchange=e=>{S.hMode=e.target.value;rr();};
@@ -1484,11 +1668,12 @@ async function exportXlsx(){
         F('N',`$S$1*${x('L')}/$S$13`);F('O',`$S$21*${x('L')}/$S$13`);F('P',`$S$3*${x('L')}/$S$13`);}
       for(const k of ['N','O','P']){const a=S.rak&&S.rak[k]?S.rak[k][l.rk]:null;if(a==null)continue;const same=C.lines.filter(y=>y.rk===l.rk);
         const den=same.every(y=>y.gi===gi)?'('+same.map(y=>'L'+(r0+ls.indexOf(y))).join('+')+')':same.reduce((t,y)=>t+y.L,0);F(k,`${toN(a)}*${x('L')}/${den}`);}
+      if(l.inv)row.getCell('T').value=l.inv; // kolonë e fshehur: numri i faturës për çdo rresht, për importin
       UMF.push([ws,'B'+r,`#,##0.00 "${umLbl(l.um)}"`]);row.getCell('J').font={bold:true};r++;}
     const sr=ws.getRow(r);for(const k of SUMC)sr.getCell(k).value={formula:`SUM(${k}${r0}:${k}${r-1})`};sr.font={bold:true};
     subs.push(r);r+=3;});
   ws.getCell('S5').value={formula:subs.map(x=>'B'+x).join('+')};ws.getCell('S9').value={formula:subs.map(x=>'O'+x).join('+')};ws.getCell('S11').value={formula:subs.map(x=>'D'+x).join('+')};
-  ws.getColumn('A').width=34;'BCDEFGHJKLMNOP'.split('').forEach(k=>{ws.getColumn(k).width=13;ws.getColumn(k).numFmt='#,##0.00';});ws.getColumn('I').width=3;ws.getColumn('R').width=24;ws.getColumn('S').width=15;ws.getColumn('S').numFmt='#,##0.00';
+  ws.getColumn('A').width=34;'BCDEFGHJKLMNOP'.split('').forEach(k=>{ws.getColumn(k).width=13;ws.getColumn(k).numFmt='#,##0.00';});ws.getColumn('I').width=3;ws.getColumn('R').width=24;ws.getColumn('S').width=15;ws.getColumn('S').numFmt='#,##0.00';ws.getColumn('T').hidden=true;
   ws.getCell('S15').numFmt='0%';ws.getCell('S17').numFmt='0%';ws.getCell('S19').numFmt='0%';if(!XL)ws.getCell('S23').numFmt='0';ws.getCell('S7').numFmt='0.000';
   ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0};
   // A-I sipas faturave, A4 portret
@@ -1514,19 +1699,34 @@ function download(buf,name,type){const b=new Blob([buf],{type:type||'application
 /* ---------- projekt ---------- */
 $('bSave').addEventListener('click',()=>{const h=S.decl?S.decl.header:{};download(JSON.stringify(S,null,1),'Projekt_'+(h.nr?'R'+h.nr:'import')+'.json','application/json');});
 $('bOpen').addEventListener('click',()=>$('fProj').click());
-$('fProj').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await flushSave();S=Object.assign(blank(),JSON.parse(await f.text()));if(!S.key)S.key=newKey();save();renderAll();goTab('tDekl');}catch(err){alert('Skedar i pavlefshëm: '+err.message);}});
+$('fProj').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d=null;try{d=JSON.parse(await f.text());}catch(err){}
+  if(!d||!Array.isArray(d.groups)||!d.groups.every(g=>g&&Array.isArray(g.lines))||(d.decl&&!d.decl.header)){alert('Skedar i pavlefshëm: nuk është kopje rezervë e KostoImport.');return;}
+  try{if(!await safeFlush())return;
+    const k=/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(d.key||'')?d.key:newKey();const x=fromReg(d,k),c=await REG.load(k);
+    // e njëjta deklaratë është edhe te regjistri: zgjidhet cila mbetet
+    if(c){const cx=fromReg(c,k),same1=sigOf({...cx,hasPdf:0})===sigOf({...x,hasPdf:0});let a='m';
+      if(!same1){const A=summary(cx),B=summary(x);const row=(t,f)=>`<tr><td>${t}</td><td>${f(A,B)}</td><td>${f(B,A)}</td></tr>`;
+        a=await askUser(`Deklarata ${A.nr?'R '+A.nr:'pa numër'} është edhe te regjistri`,`<table class="a4t"><thead><tr class="hl"><th></th><th>TE REGJISTRI</th><th>KOPJA</th></tr></thead><tbody>
+          ${row('Ndryshuar më',(p,q)=>p.mt?dmyhm(p.mt)+(p.mt>q.mt?' <b>(më e re)</b>':''):'—')}${row('Artikuj',p=>p.rreshta)}${row('Totali i faturave',p=>fmt(p.tot)+' '+esc(p.mon))}</tbody></table>`,
+          [['m','Mbaj atë të regjistrit'],['z','Zëvendësoje me kopjen'],['','Anulo']]);if(!a)return;}
+      if(a==='m'){await openKey(k,'tDekl');return;}}
+    if(!pendGuard())return;
+    if(c){if(TRASH)await TRASH.trashCopy(k);else if(window.kosto)await window.kosto.del(k);} // versioni i regjistrit kalon te dosja te_fshira
+    if(window.kosto&&window.kosto.hasPdf)x.hasPdf=await window.kosto.hasPdf(k);
+    openState(x,true);save();goTab('tDekl');
+  }catch(err){alert('Kopja nuk u hap dot: '+whyErr(err)+'.');}});
 $('bNew').addEventListener('click',newDecl);
 
 function pendGuard(){const n=PEND.filter(r=>!r.err&&r.lines.length).length;return !n||confirm(`Ke ${n} faturë${n>1?'a':''} të lexuar nga PDF që nuk i ke shtuar ende. Nëse vazhdon, ato humbasin (deklarata ruhet). Të vazhdoj?`);}
-async function closeDecl(){if(!pendGuard())return;await flushSave();S=Object.assign(blank(),{key:newKey()});PEND=[];DEL=null;$('pdfMsg').innerHTML='';$('fatMsg').innerHTML='';renderPend();renderAll();goTab('tReg');}
+async function closeDecl(){if(!pendGuard()||!await safeFlush())return;freshState();goTab('tReg');}
 $('bClose').addEventListener('click',closeDecl);
 function renderAll(){renderReg();$('bClose').classList.toggle('hidden',!hasContent(S));const h=S.decl?S.decl.header:null;$('hdrInfo').textContent=h?`Deklarata R ${h.nr} · ${h.data} · kursi ${h.kursi}`:'';
   renderDecl();renderFat();renderRap();renderAH();if(!$('tSum').classList.contains('hidden'))renderSum();}
 // ---- përmbledhja mujore / vjetore ----
 const MUAJT=['Janar','Shkurt','Mars','Prill','Maj','Qershor','Korrik','Gusht','Shtator','Tetor','Nëntor','Dhjetor'];
-async function renderSum(){const list=(await REG.list()).filter(r=>!String(r.key).startsWith('_')&&r.data);
+async function renderSum(){let list;try{list=(await REG.list()).filter(r=>!String(r.key).startsWith('_')&&r.data);}catch(e){$('sumView').innerHTML='<div class="msg e">Gabim në leximin e regjistrit: '+esc(whyErr(e))+'.</div>';return;}
   const T=$('sumT').value;const keep=S;const decs=[];
-  try{for(const r of list){S=Object.assign(blank(),r.data,{key:r.key});if(!hasContent(S))continue;const h=S.decl?S.decl.header:{};const t=pDate(h.data)||r.data._mt||r.mtime||0;const d=new Date(t);
+  try{for(const r of list){S=fromReg(r.data,r.key);if(!hasContent(S))continue;const h=S.decl?S.decl.header:{};const t=pDate(h.data)||r.data._mt||r.mtime||0;const d=new Date(t);
     const per=T==='y'?String(d.getFullYear()):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
     const C=compute();const bySup={};C.lines.forEach(l=>{const n=S.groups[l.gi].name;const o=bySup[n]=bySup[n]||{D:0,L:0,N:0,P:0,O:0,K:0,M2:0,'COPË':0,KG:0};
       o.D+=l.D;o.L+=l.L;o.N+=l.N;o.P+=l.P;o.O+=l.O;o.K+=l.K;o[l.um||'M2']+=l.B;});
@@ -1554,13 +1754,21 @@ $('sumT').addEventListener('change',()=>{$('sumP').value='';renderSum();});$('su
   renderAll();
   if(window.kosto){const inf=await window.kosto.info();$('verInfo').textContent='v'+inf.version;
     const showData=d=>{$('dataInfo').innerHTML=`<div class="row" style="margin-top:8px"><span>Dosja e të dhënave: <b>${esc(d)}</b></span><button class="btn sec" id="bOD">Hap dosjen</button><button class="btn sec" id="bCD">Ndrysho dosjen</button><button class="btn sec" id="bCU">Kontrollo për përditësim</button></div>`;
-      $('bOD').onclick=()=>window.kosto.openData();$('bCD').onclick=async()=>{await flushSave();const nd=await window.kosto.chooseData();if(nd){showData(nd);renderReg();}};
-      $('bCU').onclick=async()=>{$('bCU').textContent='Duke kontrolluar…';await window.kosto.checkUpdate();setTimeout(()=>{if($('bCU'))$('bCU').textContent=$('updBar').className==='upd'?'Ka përditësim':'Je në versionin e fundit';},500);};};
-    showData(inf.dataDir);
-    if(!OCR_OK){const bar0=$('updBar');bar0.className='upd';bar0.innerHTML=`<b>Instalo një herë versionin e ri të app-it</b> <span>për të lexuar faturat e skanuara dhe për të ruajtur PDF-në origjinale të deklaratës.</span><span style="flex:1"></span><a class="btn" href="${NEW_SETUP_URL}" target="_blank">Shkarko instaluesin</a> <button class="btn ghost" id="bL0">Më vonë</button>`;$('bL0').onclick=()=>bar0.className='hidden';}
+      $('bOD').onclick=()=>window.kosto.openData();$('bCD').onclick=async()=>{if(!await safeFlush())return;let nd=null;const b=$('bCD');b.textContent='Duke kopjuar…';document.body.inert=true;
+        try{nd=await window.kosto.chooseData();}catch(e){alert(oldShell?'Dosja e të dhënave nuk u ndryshua, sepse ky version i app-it nuk i kopjon dot PDF-të. Instalo një herë versionin e ri të app-it dhe provo përsëri.':'Dosja e të dhënave nuk u ndryshua: '+whyErr(e)+'.');}
+        document.body.inert=false;b.textContent='Ndrysho dosjen';if(!nd)return;showData(nd);
+        // dosja e re mund të ketë versionet e veta: lexohet gjithçka përsëri
+        await memLoad();REGOPEN=null;HIST.at=0;const d=hasContent(S)?await REG.load(S.key):null;if(d){const P=PEND;openState(fromReg(d,S.key));PEND=P;renderPend();}else renderAll();};
+      $('bCU').onclick=async()=>{const say=t=>{if($('bCU'))$('bCU').textContent=t;};say('Duke kontrolluar…');const r=await window.kosto.checkUpdate();
+        // app-i para v1.2.8 nuk e kthen përfundimin e kontrollit
+        setTimeout(()=>say($('updBar').className==='upd'&&!$('bL0')?'Ka përditësim':(r?r.status==='offline':!navigator.onLine)?'Nuk ka lidhje me internetin':r&&r.status==='error'?'Nuk u kontrollua dot, provo më vonë':'Je në versionin e fundit'),500);};};
+    const oldShell=!window.kosto.trashList;showData(inf.dataDir);
+    if(oldShell&&(!OCR_OK||Date.now()-(+localStorage.getItem('kosto_inst_later')||0)>7*864e5)){const bar0=$('updBar');bar0.className='upd';
+      bar0.innerHTML=`<b>Instalo një herë versionin e ri të app-it</b> <span>${OCR_OK?'për të kthyer deklaratat e fshira, për të ndryshuar dosjen bashkë me PDF-të dhe për njoftim kur mungon OneDrive ose interneti.':'për të lexuar faturat e skanuara dhe për të ruajtur PDF-në origjinale të deklaratës.'} Të dhënat nuk preken.</span><span style="flex:1"></span><a class="btn" href="${NEW_SETUP_URL}" target="_blank">Shkarko instaluesin</a> <button class="btn ghost" id="bL0">Më vonë</button>`;
+      $('bL0').onclick=()=>{bar0.className='hidden';localStorage.setItem('kosto_inst_later',Date.now());};}
     const bar=$('updBar');
     window.kosto.onUpdate(d=>{bar.className='upd';bar.innerHTML=`<b>Përditësim i ri: v${esc(d.version)}</b> ${d.notes?'· '+esc(d.notes):''} <span style="flex:1"></span><span>Rihap app-in për ta marrë.</span> <button class="btn" id="bRel">Rihap tani</button> <button class="btn ghost" id="bLater" style="color:#fff">Më vonë</button>`;
-      $('bRel').onclick=async()=>{await flushSave();window.kosto.relaunch();};$('bLater').onclick=()=>bar.className='hidden';});
+      $('bRel').onclick=async()=>{if(pendGuard()&&await safeFlush())window.kosto.relaunch();};$('bLater').onclick=()=>bar.className='hidden';});
     window.kosto.onShellUpdate(d=>{bar.className='upd';bar.innerHTML=`<b>Version i ri i plotë i app-it (v${esc(d.version)})</b> <span style="flex:1"></span><span>Ky përditësim kërkon instaluesin e ri një herë.</span> <a class="btn" href="${NEW_SETUP_URL}" target="_blank">Shkarko instaluesin</a> <button class="btn ghost" id="bLater" style="color:#fff">Mbyll</button>`;$('bLater').onclick=()=>bar.className='hidden';});
   }
 })();
