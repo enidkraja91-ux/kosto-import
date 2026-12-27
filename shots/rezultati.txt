@@ -1,0 +1,40 @@
+OK    Shkarkimi nga lidhja direkte (86 MB)
+       versioni i mëparshëm: v1.2.8
+OK    versioni i mëparshëm e ruajti deklaratën
+       lidhja publike ka të njëjtin version, nuk ka çfarë të përditësohet
+OK    Instaluesi mbaroi pa gabim (kodi 0)
+OK    KostoImport.exe u instalua
+OK    Uninstall.exe u krijua
+OK    Ikona 'Kosto Importi' ne Desktop
+OK    Ikona ne menune Start
+OK    Ikona e Desktop-it hap KostoImport.exe (C:\Users\runneradmin\AppData\Local\Programs\KostoImport\KostoImport.exe)
+OK    Ikona ka figuren kosto.ico
+OK    Shfaqet te 'Apps & features' (Kosto Importi 1.2.8)
+OK    Versioni i instaluar eshte v1.2.8
+OK    Pa OneDrive app-i pret pergjigje dhe nuk krijon dosje te Documents
+OK    App-i u hap nga ikona e Desktop-it
+OK    Dritarja e app-it u shfaq ('Kosto Importi')
+OK    GitHub v1.2.8, app-i v1.2.8 - nuk ka perditesim te panevojshem
+OK    Fatura e skanuar u lexua (4 rreshta, sasi, njesi, cmim)
+       {"version":"1.2.8","shell":"1.2.8","dataDir":"D:\\a\\_temp\\OneDrive\\KostoImport"}
+OK    dosja e të dhënave te OneDrive
+OK    nuk del njoftimi për instaluesin
+OK    deklarata e versionit të mëparshëm hapet
+OK    deklarata dhe PDF-ja u ruajtën
+OK    skedar i zënë: del shiriti i kuq
+       ⚠ Ndryshimet e fundit nuk janë ruajtur | skedari është i zënë nga një program tjetër, p.sh. OneDrive ose antivirusi. Provoj vetë çdo 5 sekonda; mos e mbyll app-in. | Provo përsëri
+OK    skedar i zënë: versioni i ruajtur nuk prishet
+OK    ruhet vetë sapo lirohet
+       Deklarata nuk u fshi dot: skedari është i zënë nga një program tjetër, p.sh. OneDrive ose antivirusi.
+OK    PDF e zënë: asgjë nuk fshihet
+OK    fshirja i çon të dyja te te_fshira
+OK    kthimi i sjell të dyja
+OK    PDF-ja origjinale hapet pas kthimit
+OK    kontrolli i përditësimit kthen përgjigje
+OK    dosja e re: PDF-të kopjohen, mbetet versioni më i ri, tjetri ruhet
+OK    Pas kthimit te OneDrive-it 'Provo perseri' e hap app-in
+OK    Perditesimi test 9.0.0 u shkarkua dhe u verifikua
+OK    Pas rihapjes app-i punon
+OK    Cinstalimi heq ikonen nga Desktop-i
+OK    Cinstalimi heq programin
+OK    Cinstalimi nuk prek deklaratat
